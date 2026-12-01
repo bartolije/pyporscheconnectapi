@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.3
+
+### Changed
+
+- The requests carry the user agent of the current app (21.26.48, build
+  197861). Porsche still refuses builds older than 183720 and accepts the
+  previous one, 195601: this only keeps the library in line with the app.
+
 ## 1.0.2
 
 ### Changed
