@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- The `OTA_UPDATE_DETAILS` measurement is requested, so `vehicle.data` holds
+  the state of the over-the-air software update (`updateState`) on cars that
+  report it.
+
 ## 1.0.3
 
 ### Changed
