@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.4
+
+### Added
+
+- Four measurements a Panamera G3 plug-in hybrid reports are requested, so
+  `vehicle.data` holds them on cars that report them: `OTA_UPDATE_DETAILS`
+  (state of the over-the-air software update), `OTA_CONSENT_STATUS`,
+  `DIRECT_CHARGING` (`ENABLED_ON`, `ENABLED_OFF` or `HIDDEN`) and `TIMEZONE`.
+  A car that doesn't support them simply leaves them out.
+
 ## 1.0.3
 
 ### Changed

@@ -661,3 +661,56 @@ async def test_debug_log_has_no_position_pairing_code_or_full_vin(authed_connect
     assert "SECRETPAIR" not in dumps
     assert vin not in dumps
     assert vehicle.location[0] == 48.8584
+
+
+_PHEV_EXTRA = {
+    "OTA_UPDATE_DETAILS": {"updateState": "NOT_AVAILABLE"},
+    "OTA_CONSENT_STATUS": {"isConsentGiven": True},
+    "DIRECT_CHARGING": {"status": "ENABLED_ON"},
+    "TIMEZONE": {"offset": "+01:00"},
+}
+
+
+@pytest.mark.asyncio
+async def test_extra_measurements_are_requested_and_read(authed_connection: Connection, api_routes):
+    """The four measurements of the Panamera G3 PHEV land in vehicle.data."""
+    payload = {
+        "vin": "VIN_PHEV",
+        "modelName": "Panamera Turbo S E-Hybrid",
+        "modelType": {"engine": "PHEV"},
+        "measurements": [_measurement(k, v) for k, v in _PHEV_EXTRA.items()],
+    }
+    route = api_routes.get(url__regex=r"/connect/v1/vehicles/VIN_PHEV.*").mock(
+        return_value=httpx.Response(200, json=payload),
+    )
+    vehicle = PorscheVehicle(connection=authed_connection, vin="VIN_PHEV")
+
+    await vehicle.get_stored_overview()
+
+    query = str(route.calls.last.request.url)
+    assert all(f"mf={key}" in query for key in _PHEV_EXTRA)
+    assert all(vehicle.data[key] == value for key, value in _PHEV_EXTRA.items())
+
+
+@pytest.mark.asyncio
+async def test_unsupported_extra_measurements_are_left_out(authed_connection: Connection, api_routes):
+    """A car without them (NOT_SUPPORTED, or not sent at all) neither crashes nor gets them."""
+    payload = {
+        "vin": "VIN_ICE",
+        "modelName": "718 Cayman GT4 RS",
+        "modelType": {"engine": "COMBUSTION"},
+        "measurements": [
+            {"key": "OTA_UPDATE_DETAILS", "status": {"isEnabled": False, "cause": "NOT_SUPPORTED"}},
+            {"key": "DIRECT_CHARGING", "status": {"isEnabled": True}},
+            _measurement("MILEAGE", {"kilometers": 1234}),
+        ],
+    }
+    api_routes.get(url__regex=r"/connect/v1/vehicles/VIN_ICE.*").mock(
+        return_value=httpx.Response(200, json=payload),
+    )
+    vehicle = PorscheVehicle(connection=authed_connection, vin="VIN_ICE")
+
+    await vehicle.get_stored_overview()
+
+    assert vehicle.data["MILEAGE"] == {"kilometers": 1234}
+    assert not any(key in vehicle.data for key in _PHEV_EXTRA)
