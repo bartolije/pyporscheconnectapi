@@ -1,4 +1,4 @@
-"""Tests for pyporscheconnectapi_bartolije.remote_services.RemoteServices."""
+"""Tests for pymyporscheconnect.remote_services.RemoteServices."""
 
 from __future__ import annotations
 
@@ -11,14 +11,14 @@ import httpx
 import pytest
 import respx
 
-from pyporscheconnectapi_bartolije.connection import Connection
-from pyporscheconnectapi_bartolije.const import API_BASE_URL
-from pyporscheconnectapi_bartolije.exceptions import (
+from pymyporscheconnect.connection import Connection
+from pymyporscheconnect.const import API_BASE_URL
+from pymyporscheconnect.exceptions import (
     PorscheExceptionError,
     PorscheRemoteServiceError,
 )
-from pyporscheconnectapi_bartolije.remote_services import ExecutionState
-from pyporscheconnectapi_bartolije.vehicle import PorscheVehicle
+from pymyporscheconnect.remote_services import ExecutionState
+from pymyporscheconnect.vehicle import PorscheVehicle
 
 VIN = "WP0ZZZTESTVIN0001"
 STATUS_ID = "status-id-1"
@@ -73,7 +73,7 @@ async def _drain_polling_sleep(monkeypatch):
     async def _fast_sleep(seconds, *a, **kw):
         await real_sleep(0)
 
-    monkeypatch.setattr("pyporscheconnectapi_bartolije.remote_services.asyncio.sleep", _fast_sleep)
+    monkeypatch.setattr("pymyporscheconnect.remote_services.asyncio.sleep", _fast_sleep)
 
 
 # -- Happy paths -----------------------------------------------------------
@@ -489,7 +489,7 @@ async def test_polling_error_raises(authed_connection: Connection, api_routes, m
 async def test_polling_gives_up_after_the_timeout(authed_connection: Connection, api_routes, monkeypatch):
     """A command that never reaches a final state raises instead of polling forever."""
     await _drain_polling_sleep(monkeypatch)
-    monkeypatch.setattr("pyporscheconnectapi_bartolije.remote_services._POLLING_TIMEOUT", 0.05)
+    monkeypatch.setattr("pymyporscheconnect.remote_services._POLLING_TIMEOUT", 0.05)
     api_routes.post(f"/connect/v1/vehicles/{VIN}/commands").mock(
         return_value=httpx.Response(200, json=ACCEPTED_RESPONSE),
     )
@@ -510,7 +510,7 @@ async def test_polling_delay_grows_then_caps(authed_connection: Connection, api_
         slept.append(seconds)
         await real_sleep(0)
 
-    monkeypatch.setattr("pyporscheconnectapi_bartolije.remote_services.asyncio.sleep", _record)
+    monkeypatch.setattr("pymyporscheconnect.remote_services.asyncio.sleep", _record)
     api_routes.post(f"/connect/v1/vehicles/{VIN}/commands").mock(
         return_value=httpx.Response(200, json=ACCEPTED_RESPONSE),
     )

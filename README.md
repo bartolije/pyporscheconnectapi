@@ -1,12 +1,12 @@
-# pyporscheconnectapi-bartolije
+# pymyporscheconnect
 A python library for Porsche Connect API
 
 > Fork of [CJNE/pyporscheconnectapi](https://github.com/CJNE/pyporscheconnectapi)
 > by [Johan Isacsson](https://github.com/CJNE) and its contributors, maintained by
-> [bartolije](https://github.com/bartolije). It is published on PyPI as
-> **`pyporscheconnectapi-bartolije`** and imported as `pyporscheconnectapi_bartolije`
-> (`pyporscheconnectapi` before 2.0, the name of the original library, so both
-> could not be installed side by side). It is used by the
+> [bartolije](https://github.com/bartolije). It is published on PyPI and imported as
+> **`pymyporscheconnect`** since 2.0 (`pyporscheconnectapi-bartolije`, imported as
+> `pyporscheconnectapi`, before), so it can be installed next to the original
+> library. It is used by the
 > [bartolije/ha-porscheconnect](https://github.com/bartolije/ha-porscheconnect)
 > Home Assistant integration. Fixes that also apply upstream are sent back as
 > pull requests.
@@ -32,19 +32,19 @@ A Porsche Connect subscription also needs to be active for it to work.
 
 The easiest method is to install using pip3/pip (venv is also a good idea).
 ```
-pip install pyporscheconnectapi-bartolije
+pip install pymyporscheconnect
 ```
 
 The command line tool needs two more packages, installed with the `cli` extra:
 
 ```
-pip install "pyporscheconnectapi-bartolije[cli]"
+pip install "pymyporscheconnect[cli]"
 ```
 
 to update to the latest version
 
 ```
-pip install pyporscheconnectapi-bartolije -U
+pip install pymyporscheconnect -U
 ```
 
 Setup will add a cli under the name porschecli, see below for usage.
@@ -113,7 +113,7 @@ session_file=<file to store session information>
 
 ## Library usage
 
-Install pyporscheconnectapi-bartolije using pip (requires python >= 3.12)
+Install pymyporscheconnect using pip (requires python >= 3.12)
 
 
 ### Example client usage
@@ -128,8 +128,8 @@ the session cookies of the HTTP client that started it — since 0.4.0 the
 elsewhere (another process, after a restart, ...):
 
 ```python
-from pyporscheconnectapi_bartolije.connection import Connection
-from pyporscheconnectapi_bartolije.exceptions import PorscheCaptchaRequiredError
+from pymyporscheconnect.connection import Connection
+from pymyporscheconnect.exceptions import PorscheCaptchaRequiredError
 
 try:
     connection = Connection(email, password)
@@ -179,7 +179,7 @@ password or a PIN.
 
 ### Debug logs
 
-With the `pyporscheconnectapi_bartolije` logger at `DEBUG`, the payload dumps leave out
+With the `pymyporscheconnect` logger at `DEBUG`, the payload dumps leave out
 the position of the car, its pairing codes and its full VIN, and no log line
 holds a token, a password, a PIN or the unlock hash. Other debug lines still
 name the VIN: replace it before posting a log.

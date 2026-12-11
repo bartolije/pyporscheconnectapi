@@ -1,4 +1,4 @@
-"""Tests for pyporscheconnectapi_bartolije.account.PorscheConnectAccount."""
+"""Tests for pymyporscheconnect.account.PorscheConnectAccount."""
 
 from __future__ import annotations
 
@@ -6,11 +6,11 @@ import httpx
 import pytest
 import respx
 
-from pyporscheconnectapi_bartolije.account import PorscheConnectAccount
-from pyporscheconnectapi_bartolije.connection import Connection
-from pyporscheconnectapi_bartolije.const import API_BASE_URL, TOKEN_URL
-from pyporscheconnectapi_bartolije.exceptions import PorscheExceptionError
-from pyporscheconnectapi_bartolije.vehicle import PorscheVehicle
+from pymyporscheconnect.account import PorscheConnectAccount
+from pymyporscheconnect.connection import Connection
+from pymyporscheconnect.const import API_BASE_URL, TOKEN_URL
+from pymyporscheconnect.exceptions import PorscheExceptionError
+from pymyporscheconnect.vehicle import PorscheVehicle
 
 
 @pytest.fixture

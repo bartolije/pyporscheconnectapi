@@ -13,9 +13,9 @@ from urllib.parse import parse_qs
 import httpx2
 import pytest
 
-from pyporscheconnectapi_bartolije.connection import Connection
-from pyporscheconnectapi_bartolije.const import REDIRECT_URI
-from pyporscheconnectapi_bartolije.exceptions import PorscheCaptchaRequiredError, PorscheExceptionError
+from pymyporscheconnect.connection import Connection
+from pymyporscheconnect.const import REDIRECT_URI
+from pymyporscheconnect.exceptions import PorscheCaptchaRequiredError, PorscheExceptionError
 
 TOKEN = {"access_token": "fresh", "refresh_token": "fresh-r", "expires_in": 3600}
 
@@ -25,7 +25,7 @@ def _instant_retries(monkeypatch):
     async def _instant(_seconds):
         return None
 
-    monkeypatch.setattr("pyporscheconnectapi_bartolije.retry.asyncio.sleep", _instant)
+    monkeypatch.setattr("pymyporscheconnect.retry.asyncio.sleep", _instant)
 
 
 def _connection(handler, **token) -> Connection:

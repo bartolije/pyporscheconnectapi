@@ -33,9 +33,9 @@ from pathlib import Path
 import aiofiles
 import httpx
 
-from pyporscheconnectapi_bartolije.account import PorscheConnectAccount
-from pyporscheconnectapi_bartolije.connection import Connection
-from pyporscheconnectapi_bartolije.exceptions import (
+from pymyporscheconnect.account import PorscheConnectAccount
+from pymyporscheconnect.connection import Connection
+from pymyporscheconnect.exceptions import (
     PorscheCaptchaRequiredError,
     PorscheExceptionError,
     PorscheWrongCredentialsError,

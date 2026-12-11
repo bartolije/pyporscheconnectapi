@@ -1,4 +1,4 @@
-"""Tests for pyporscheconnectapi_bartolije.vehicle.PorscheVehicle."""
+"""Tests for pymyporscheconnect.vehicle.PorscheVehicle."""
 
 from __future__ import annotations
 
@@ -10,11 +10,11 @@ import httpx
 import pytest
 import respx
 
-import pyporscheconnectapi_bartolije
-from pyporscheconnectapi_bartolije.connection import Connection
-from pyporscheconnectapi_bartolije.const import API_BASE_URL
-from pyporscheconnectapi_bartolije.exceptions import PorscheExceptionError
-from pyporscheconnectapi_bartolije.vehicle import PorscheVehicle
+import pymyporscheconnect
+from pymyporscheconnect.connection import Connection
+from pymyporscheconnect.const import API_BASE_URL
+from pymyporscheconnect.exceptions import PorscheExceptionError
+from pymyporscheconnect.vehicle import PorscheVehicle
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "vehicle_overview.json"
 
@@ -603,7 +603,7 @@ def test_vehicle_locked_and_closed_defaults(authed_connection: Connection):
 
 def test_package_version_matches_pyproject():
     project = tomllib.loads((Path(__file__).parent.parent / "pyproject.toml").read_text())["project"]
-    assert pyporscheconnectapi_bartolije.__version__ == project["version"]
+    assert pymyporscheconnect.__version__ == project["version"]
 
 
 @pytest.mark.asyncio
@@ -651,7 +651,7 @@ async def test_debug_log_has_no_position_pairing_code_or_full_vin(authed_connect
         ),
     )
     vehicle = PorscheVehicle(vin=vin, connection=authed_connection)
-    caplog.set_level("DEBUG", logger="pyporscheconnectapi_bartolije.vehicle")
+    caplog.set_level("DEBUG", logger="pymyporscheconnect.vehicle")
 
     await vehicle.get_stored_overview()
 
