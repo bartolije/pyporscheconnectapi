@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pyporscheconnectapi-bartolije"
-version = "1.0.4"
+version = "2.0.0"
 description = "Python library and CLI for communicating with Porsche Connect API (fork of CJNE/pyporscheconnectapi by Johan Isacsson)."
 readme = "README.md"
 authors = [{ name = "Jeremie Bartoli" }]
@@ -30,7 +30,7 @@ classifiers = [
 cli = ["aiofiles", "rich"]
 
 [project.scripts]
-porschecli = "pyporscheconnectapi.cli:cli"
+porschecli = "pyporscheconnectapi_bartolije.cli:cli"
 
 [project.urls]
 Source = "https://github.com/bartolije/pyporscheconnectapi"
@@ -39,13 +39,13 @@ Changelog = "https://github.com/bartolije/pyporscheconnectapi/blob/main/CHANGELO
 "Original project" = "https://github.com/CJNE/pyporscheconnectapi"
 
 [tool.setuptools]
-packages = ["pyporscheconnectapi"]
+packages = ["pyporscheconnectapi_bartolije"]
 
 [tool.setuptools.package-data]
-pyporscheconnectapi = ["py.typed"]
+pyporscheconnectapi_bartolije = ["py.typed"]
 
 [tool.mypy]
-files = ["pyporscheconnectapi", "examples", "scripts"]
+files = ["pyporscheconnectapi_bartolije", "examples", "scripts"]
 disallow_untyped_defs = true
 check_untyped_defs = true
 warn_unused_ignores = true

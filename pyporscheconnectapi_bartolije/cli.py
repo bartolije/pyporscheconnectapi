@@ -20,12 +20,12 @@ try:
 except ImportError:  # pragma: no cover - the CLI extra is not installed
     sys.exit("The CLI needs its extra dependencies: pip install 'pyporscheconnectapi-bartolije[cli]'")
 
-from pyporscheconnectapi.account import PorscheConnectAccount
-from pyporscheconnectapi.connection import Connection
-from pyporscheconnectapi.exceptions import PorscheCaptchaRequiredError, PorscheWrongCredentialsError
-from pyporscheconnectapi.oauth2 import Captcha
-from pyporscheconnectapi.remote_services import RemoteServices
-from pyporscheconnectapi.vehicle import PorscheVehicle
+from pyporscheconnectapi_bartolije.account import PorscheConnectAccount
+from pyporscheconnectapi_bartolije.connection import Connection
+from pyporscheconnectapi_bartolije.exceptions import PorscheCaptchaRequiredError, PorscheWrongCredentialsError
+from pyporscheconnectapi_bartolije.oauth2 import Captcha
+from pyporscheconnectapi_bartolije.remote_services import RemoteServices
+from pyporscheconnectapi_bartolije.vehicle import PorscheVehicle
 
 vehicle_commands = {
     "battery": "Prints the main battery level (BEV)",

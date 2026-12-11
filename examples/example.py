@@ -1,12 +1,12 @@
-"""Example code for using the pyporscheconnectapi library."""
+"""Example code for using the pyporscheconnectapi_bartolije library."""
 
 import asyncio
 import contextlib
 import logging
 from sys import argv
 
-from pyporscheconnectapi.account import PorscheConnectAccount
-from pyporscheconnectapi.connection import Connection
+from pyporscheconnectapi_bartolije.account import PorscheConnectAccount
+from pyporscheconnectapi_bartolije.connection import Connection
 
 logging.basicConfig()
 

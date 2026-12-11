@@ -12,18 +12,18 @@ import httpx
 import pytest
 import respx
 
-from pyporscheconnectapi.connection import Connection
-from pyporscheconnectapi.const import (
+from pyporscheconnectapi_bartolije.connection import Connection
+from pyporscheconnectapi_bartolije.const import (
     AUTHORIZATION_SERVER,
     REDIRECT_URI,
 )
-from pyporscheconnectapi.exceptions import (
+from pyporscheconnectapi_bartolije.exceptions import (
     PorscheCaptchaRequiredError,
     PorscheExceptionError,
     PorscheLoginThrottledError,
     PorscheWrongCredentialsError,
 )
-from pyporscheconnectapi.oauth2 import Captcha, OAuth2Token
+from pyporscheconnectapi_bartolije.oauth2 import Captcha, OAuth2Token
 
 # A minimal SVG payload — the wire format the lib emits in
 # `PorscheCaptchaRequiredError.captcha`.
@@ -283,7 +283,7 @@ def _instant_retry_sleep(monkeypatch):
     async def _instant(_delay):
         await real_sleep(0)
 
-    monkeypatch.setattr("pyporscheconnectapi.retry.asyncio.sleep", _instant)
+    monkeypatch.setattr("pyporscheconnectapi_bartolije.retry.asyncio.sleep", _instant)
 
 
 def _expired_token() -> dict:
@@ -429,7 +429,7 @@ async def test_resume_polls_until_code_is_ready(
 ):
     """Auth0 not ready on the first resume attempts → poll until the 302."""
     monkeypatch.setattr(
-        "pyporscheconnectapi.oauth2._RESUME_POLL_DELAYS",
+        "pyporscheconnectapi_bartolije.oauth2._RESUME_POLL_DELAYS",
         (0.0, 0.0, 0.0),
     )
     routes.get("/authorize").mock(
@@ -465,7 +465,7 @@ async def test_resume_without_code_raises_explicit_error(
 ):
     """The resume never yields a code → explicit error, not a silent None."""
     monkeypatch.setattr(
-        "pyporscheconnectapi.oauth2._RESUME_POLL_DELAYS",
+        "pyporscheconnectapi_bartolije.oauth2._RESUME_POLL_DELAYS",
         (0.0, 0.0),
     )
     routes.get("/authorize").mock(
@@ -726,7 +726,7 @@ async def test_unparseable_passkey_screen_is_reported(
     stays attached to the failure instead of vanishing.
     """
     monkeypatch.setattr(
-        "pyporscheconnectapi.oauth2._RESUME_POLL_DELAYS",
+        "pyporscheconnectapi_bartolije.oauth2._RESUME_POLL_DELAYS",
         (0.0, 0.0),
     )
     routes.get("/authorize").mock(return_value=_redirect(f"{REDIRECT_URI}?state=ST"))
@@ -797,7 +797,7 @@ async def test_debug_log_never_holds_tokens_or_code(
     caplog,
 ):
     """Users paste debug logs into issues: no token or code may end up there."""
-    caplog.set_level("DEBUG", logger="pyporscheconnectapi")
+    caplog.set_level("DEBUG", logger="pyporscheconnectapi_bartolije")
     routes.get("/authorize").mock(return_value=_redirect(f"{REDIRECT_URI}?state=ST"))
     routes.post("/u/login/identifier").mock(return_value=httpx.Response(200))
     routes.post("/u/login/password").mock(

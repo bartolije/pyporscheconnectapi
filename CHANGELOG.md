@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.0.0
+
+### Changed
+
+- **The module is imported as `pyporscheconnectapi_bartolije`** (was
+  `pyporscheconnectapi`, the import name of the original library). Both
+  libraries can now be installed side by side, as Home Assistant does when the
+  original integration and My Porsche Connect are both installed. Replace
+  `from pyporscheconnectapi.` by `from pyporscheconnectapi_bartolije.`; the
+  logger is renamed the same way. Nothing else changes.
+
 ## 1.0.4
 
 ### Added

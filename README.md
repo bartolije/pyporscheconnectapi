@@ -1,11 +1,12 @@
-# pyporscheconnectapi (bartolije fork)
+# pyporscheconnectapi-bartolije
 A python library for Porsche Connect API
 
 > Fork of [CJNE/pyporscheconnectapi](https://github.com/CJNE/pyporscheconnectapi)
 > by [Johan Isacsson](https://github.com/CJNE) and its contributors, maintained by
 > [bartolije](https://github.com/bartolije). It is published on PyPI as
-> **`pyporscheconnectapi-bartolije`** (the module is still imported as
-> `pyporscheconnectapi`) and is used by the
+> **`pyporscheconnectapi-bartolije`** and imported as `pyporscheconnectapi_bartolije`
+> (`pyporscheconnectapi` before 2.0, the name of the original library, so both
+> could not be installed side by side). It is used by the
 > [bartolije/ha-porscheconnect](https://github.com/bartolije/ha-porscheconnect)
 > Home Assistant integration. Fixes that also apply upstream are sent back as
 > pull requests.
@@ -127,8 +128,8 @@ the session cookies of the HTTP client that started it — since 0.4.0 the
 elsewhere (another process, after a restart, ...):
 
 ```python
-from pyporscheconnectapi.connection import Connection
-from pyporscheconnectapi.exceptions import PorscheCaptchaRequiredError
+from pyporscheconnectapi_bartolije.connection import Connection
+from pyporscheconnectapi_bartolije.exceptions import PorscheCaptchaRequiredError
 
 try:
     connection = Connection(email, password)
@@ -178,7 +179,7 @@ password or a PIN.
 
 ### Debug logs
 
-With the `pyporscheconnectapi` logger at `DEBUG`, the payload dumps leave out
+With the `pyporscheconnectapi_bartolije` logger at `DEBUG`, the payload dumps leave out
 the position of the car, its pairing codes and its full VIN, and no log line
 holds a token, a password, a PIN or the unlock hash. Other debug lines still
 name the VIN: replace it before posting a log.

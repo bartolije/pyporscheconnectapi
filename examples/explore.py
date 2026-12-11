@@ -25,11 +25,11 @@ import urllib.parse
 
 import httpx
 
-from pyporscheconnectapi.account import PorscheConnectAccount
-from pyporscheconnectapi.connection import Connection
-from pyporscheconnectapi.const import MEASUREMENTS
-from pyporscheconnectapi.exceptions import PorscheCaptchaRequiredError
-from pyporscheconnectapi.vehicle import PorscheVehicle
+from pyporscheconnectapi_bartolije.account import PorscheConnectAccount
+from pyporscheconnectapi_bartolije.connection import Connection
+from pyporscheconnectapi_bartolije.const import MEASUREMENTS
+from pyporscheconnectapi_bartolije.exceptions import PorscheCaptchaRequiredError
+from pyporscheconnectapi_bartolije.vehicle import PorscheVehicle
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = pathlib.Path(__file__).resolve().parent / "_explore_out"

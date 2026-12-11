@@ -11,12 +11,12 @@ from typing import ClassVar
 
 import pytest
 
-from pyporscheconnectapi import cli
-from pyporscheconnectapi.exceptions import (
+from pyporscheconnectapi_bartolije import cli
+from pyporscheconnectapi_bartolije.exceptions import (
     PorscheCaptchaRequiredError,
     PorscheWrongCredentialsError,
 )
-from pyporscheconnectapi.oauth2 import Captcha
+from pyporscheconnectapi_bartolije.oauth2 import Captcha
 
 # -- Session token cache ----------------------------------------------------
 

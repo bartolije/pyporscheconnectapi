@@ -7,7 +7,7 @@ import time
 import httpx
 import pytest
 
-from pyporscheconnectapi.connection import Connection
+from pyporscheconnectapi_bartolije.connection import Connection
 
 
 @pytest.fixture
