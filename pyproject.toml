@@ -3,8 +3,8 @@ requires = ["setuptools>=84.2.1", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "pyporscheconnectapi-bartolije"
-version = "1.0.4"
+name = "pymyporscheconnect"
+version = "2.0.0"
 description = "Python library and CLI for communicating with Porsche Connect API (fork of CJNE/pyporscheconnectapi by Johan Isacsson)."
 readme = "README.md"
 authors = [{ name = "Jeremie Bartoli" }]
@@ -26,11 +26,11 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-# Only porschecli needs these; a library user (Home Assistant) does not.
+# Only myporschecli needs these; a library user (Home Assistant) does not.
 cli = ["aiofiles", "rich"]
 
 [project.scripts]
-porschecli = "pyporscheconnectapi.cli:cli"
+myporschecli = "pymyporscheconnect.cli:cli"
 
 [project.urls]
 Source = "https://github.com/bartolije/pyporscheconnectapi"
@@ -39,13 +39,13 @@ Changelog = "https://github.com/bartolije/pyporscheconnectapi/blob/main/CHANGELO
 "Original project" = "https://github.com/CJNE/pyporscheconnectapi"
 
 [tool.setuptools]
-packages = ["pyporscheconnectapi"]
+packages = ["pymyporscheconnect"]
 
 [tool.setuptools.package-data]
-pyporscheconnectapi = ["py.typed"]
+pymyporscheconnect = ["py.typed"]
 
 [tool.mypy]
-files = ["pyporscheconnectapi", "examples", "scripts"]
+files = ["pymyporscheconnect", "examples", "scripts"]
 disallow_untyped_defs = true
 check_untyped_defs = true
 warn_unused_ignores = true

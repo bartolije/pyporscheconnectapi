@@ -7,8 +7,8 @@ import asyncio
 import httpx
 import pytest
 
-from pyporscheconnectapi.exceptions import PorscheExceptionError
-from pyporscheconnectapi.retry import (
+from pymyporscheconnect.exceptions import PorscheExceptionError
+from pymyporscheconnect.retry import (
     MAX_RETRY_DELAY,
     compute_retry_delay,
     send_with_retries,
@@ -27,7 +27,7 @@ def _instant_sleep(monkeypatch):
     async def _instant(_delay):
         await real_sleep(0)
 
-    monkeypatch.setattr("pyporscheconnectapi.retry.asyncio.sleep", _instant)
+    monkeypatch.setattr("pymyporscheconnect.retry.asyncio.sleep", _instant)
 
 
 # -- compute_retry_delay ----------------------------------------------------

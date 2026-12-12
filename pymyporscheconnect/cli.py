@@ -18,14 +18,14 @@ from typing import Any
 try:
     import aiofiles
 except ImportError:  # pragma: no cover - the CLI extra is not installed
-    sys.exit("The CLI needs its extra dependencies: pip install 'pyporscheconnectapi-bartolije[cli]'")
+    sys.exit("The CLI needs its extra dependencies: pip install 'pymyporscheconnect[cli]'")
 
-from pyporscheconnectapi.account import PorscheConnectAccount
-from pyporscheconnectapi.connection import Connection
-from pyporscheconnectapi.exceptions import PorscheCaptchaRequiredError, PorscheWrongCredentialsError
-from pyporscheconnectapi.oauth2 import Captcha
-from pyporscheconnectapi.remote_services import RemoteServices
-from pyporscheconnectapi.vehicle import PorscheVehicle
+from pymyporscheconnect.account import PorscheConnectAccount
+from pymyporscheconnect.connection import Connection
+from pymyporscheconnect.exceptions import PorscheCaptchaRequiredError, PorscheWrongCredentialsError
+from pymyporscheconnect.oauth2 import Captcha
+from pymyporscheconnect.remote_services import RemoteServices
+from pymyporscheconnect.vehicle import PorscheVehicle
 
 vehicle_commands = {
     "battery": "Prints the main battery level (BEV)",

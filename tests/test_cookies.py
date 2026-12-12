@@ -7,7 +7,7 @@ from http.cookiejar import Cookie
 
 import httpx
 
-from pyporscheconnectapi.cookies import _COOKIE_FIELDS, deserialize_cookies, serialize_cookies
+from pymyporscheconnect.cookies import _COOKIE_FIELDS, deserialize_cookies, serialize_cookies
 
 
 def _make_cookie(**overrides) -> Cookie:

@@ -35,7 +35,7 @@ jobs:
           pip install -r requirements_dev.txt
           pip install -e ".[cli]"
       - name: Run pytest
-        run: pytest tests/ -q --cov=pyporscheconnectapi --cov-report=term-missing --cov-fail-under=95
+        run: pytest tests/ -q --cov=pymyporscheconnect --cov-report=term-missing --cov-fail-under=95
 
   mypy:
     runs-on: ubuntu-latest
@@ -77,5 +77,5 @@ jobs:
         run: |
           pip install dist/*.whl
           cd "$RUNNER_TEMP"
-          python -c "import pyporscheconnectapi, pyporscheconnectapi.account; print(pyporscheconnectapi.__version__)"
-          test -f "$(python -c 'import pyporscheconnectapi, pathlib; print(pathlib.Path(pyporscheconnectapi.__file__).parent / "py.typed")')"
+          python -c "import pymyporscheconnect, pymyporscheconnect.account; print(pymyporscheconnect.__version__)"
+          test -f "$(python -c 'import pymyporscheconnect, pathlib; print(pathlib.Path(pymyporscheconnect.__file__).parent / "py.typed")')"

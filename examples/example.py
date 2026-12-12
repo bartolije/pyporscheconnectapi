@@ -1,12 +1,12 @@
-"""Example code for using the pyporscheconnectapi library."""
+"""Example code for using the pymyporscheconnect library."""
 
 import asyncio
 import contextlib
 import logging
 from sys import argv
 
-from pyporscheconnectapi.account import PorscheConnectAccount
-from pyporscheconnectapi.connection import Connection
+from pymyporscheconnect.account import PorscheConnectAccount
+from pymyporscheconnect.connection import Connection
 
 logging.basicConfig()
 

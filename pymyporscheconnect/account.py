@@ -5,8 +5,8 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from pyporscheconnectapi.connection import Connection
-from pyporscheconnectapi.vehicle import PorscheVehicle
+from pymyporscheconnect.connection import Connection
+from pymyporscheconnect.vehicle import PorscheVehicle
 
 _LOGGER = logging.getLogger(__name__)
 

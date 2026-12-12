@@ -1,4 +1,4 @@
-"""Tests for pyporscheconnectapi.connection.Connection."""
+"""Tests for pymyporscheconnect.connection.Connection."""
 
 from __future__ import annotations
 
@@ -9,14 +9,14 @@ import httpx
 import pytest
 import respx
 
-from pyporscheconnectapi.connection import Connection
-from pyporscheconnectapi.const import (
+from pymyporscheconnect.connection import Connection
+from pymyporscheconnect.const import (
     API_BASE_URL,
     AUTHORIZATION_SERVER,
     REDIRECT_URI,
     TOKEN_URL,
 )
-from pyporscheconnectapi.exceptions import PorscheExceptionError
+from pymyporscheconnect.exceptions import PorscheExceptionError
 
 TOKEN_PAYLOAD = {
     "access_token": "fresh.access.token",
@@ -142,7 +142,7 @@ def _fast_retries(monkeypatch):
     async def _instant(_seconds, *a, **kw):
         await real_sleep(0)
 
-    monkeypatch.setattr("pyporscheconnectapi.connection.asyncio.sleep", _instant)
+    monkeypatch.setattr("pymyporscheconnect.connection.asyncio.sleep", _instant)
 
 
 @pytest.mark.asyncio

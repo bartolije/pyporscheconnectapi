@@ -11,12 +11,12 @@ from typing import ClassVar
 
 import pytest
 
-from pyporscheconnectapi import cli
-from pyporscheconnectapi.exceptions import (
+from pymyporscheconnect import cli
+from pymyporscheconnect.exceptions import (
     PorscheCaptchaRequiredError,
     PorscheWrongCredentialsError,
 )
-from pyporscheconnectapi.oauth2 import Captcha
+from pymyporscheconnect.oauth2 import Captcha
 
 # -- Session token cache ----------------------------------------------------
 
@@ -182,7 +182,7 @@ async def test_main_wrong_credentials_exits_cleanly(cli_env):
 
 def test_cli_without_command_prints_help(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)  # don't pick up a real .porscheconnect.cfg
-    monkeypatch.setattr(sys, "argv", ["porschecli"])
+    monkeypatch.setattr(sys, "argv", ["myporschecli"])
 
     cli.cli()
 
@@ -191,7 +191,7 @@ def test_cli_without_command_prints_help(tmp_path, monkeypatch, capsys):
 
 def test_cli_unlock_requires_pin(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(sys, "argv", ["porschecli", "unlock_vehicle", "-v", "WP0TEST"])
+    monkeypatch.setattr(sys, "argv", ["myporschecli", "unlock_vehicle", "-v", "WP0TEST"])
 
     with pytest.raises(SystemExit):
         cli.cli()
@@ -199,7 +199,7 @@ def test_cli_unlock_requires_pin(tmp_path, monkeypatch):
 
 def test_cli_parses_command_into_main_args(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(sys, "argv", ["porschecli", "-j", "battery", "-v", "WP0TEST"])
+    monkeypatch.setattr(sys, "argv", ["myporschecli", "-j", "battery", "-v", "WP0TEST"])
     captured = {}
 
     async def fake_main(args):
@@ -230,7 +230,7 @@ def test_cli_reads_password_containing_percent(tmp_path, monkeypatch):
         f"[porsche]\nemail = user@example.com\npassword = {password}\n",
         encoding="utf-8",
     )
-    monkeypatch.setattr(sys, "argv", ["porschecli", "-j", "battery", "-v", "WP0TEST"])
+    monkeypatch.setattr(sys, "argv", ["myporschecli", "-j", "battery", "-v", "WP0TEST"])
     captured = {}
 
     async def fake_main(args):

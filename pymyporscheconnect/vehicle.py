@@ -9,8 +9,8 @@ import re
 import uuid
 from typing import Any
 
-from pyporscheconnectapi.connection import Connection
-from pyporscheconnectapi.remote_services import RemoteServices
+from pymyporscheconnect.connection import Connection
+from pymyporscheconnect.remote_services import RemoteServices
 
 from .const import COMMANDS, MEASUREMENTS, TIRE_PRESSURE_TOLERANCE, TRIP_STATISTICS
 
