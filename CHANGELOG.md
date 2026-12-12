@@ -10,7 +10,10 @@
   original library, and next to its own 1.x, as Home Assistant needs while
   My Porsche Connect moves to its own domain. Replace
   `from pyporscheconnectapi.` by `from pymyporscheconnect.`; the logger is
-  renamed the same way. Nothing else changes.
+  renamed the same way.
+- **The command line tool is now `myporschecli`** (was `porschecli`, the name
+  the original library and 1.x also install: pip would let one replace the
+  other). Its options and commands do not change.
 
 ## 1.0.4
 

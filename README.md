@@ -47,7 +47,7 @@ to update to the latest version
 pip install pymyporscheconnect -U
 ```
 
-Setup will add a cli under the name porschecli, see below for usage.
+Setup will add a cli under the name myporschecli, see below for usage.
 
 
 ## CLI usage
@@ -56,7 +56,7 @@ A simple cli is provided with this library, it will cache tokens to a file to sp
 
 If no email or password is supplied as input arguments and no config file with those details is found you will be prompted.
 ```
-usage: porschecli [-h] [-d] [-j] [-e EMAIL] [-p PASSWORD] [-s SESSION_FILE]
+usage: myporschecli [-h] [-d] [-j] [-e EMAIL] [-p PASSWORD] [-s SESSION_FILE]
                   {list,token,battery,capabilities,chargingprofile,chargingsettings,climatise_off,climatise_on,connected,currentoverview,direct_charge_off,direct_charge_on,doors_and_lids,flash_indicators,honk_and_flash,location,lock_vehicle,pictures,storedoverview,tire_status,tire_pressures,trip_statistics,unlock_vehicle,vehicle_closed} ...
 
 Porsche Connect CLI
