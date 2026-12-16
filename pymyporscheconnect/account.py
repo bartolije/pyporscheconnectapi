@@ -6,6 +6,7 @@ import logging
 from typing import Any
 
 from pymyporscheconnect.connection import Connection
+from pymyporscheconnect.const import AFTERSALES_BASE_URL
 from pymyporscheconnect.vehicle import PorscheVehicle
 
 _LOGGER = logging.getLogger(__name__)
@@ -65,3 +66,36 @@ class PorscheConnectAccount:
         if len(filtered) > 0:
             return filtered[0]
         return None
+
+    async def _get_aftersales(self, path: str, country: str, language: str) -> Any:
+        """GET an after-sales path.
+
+        ``country`` is an ISO 3166-1 alpha-2 code ("FR"), ``language`` a
+        language tag ("fr", "en-GB"): the API requires it and writes its
+        texts in it.
+        """
+        return await self.connection.get(
+            f"{AFTERSALES_BASE_URL}{path}",
+            headers={"x-country": country.upper(), "Accept-Language": language},
+        )
+
+    async def get_recall_campaigns(self, country: str, language: str = "en") -> list[dict[str, Any]]:
+        """Return the open manufacturer recall campaigns, one entry per vehicle.
+
+        Each entry holds ``vin``, ``campaignsCount``, ``showingRecallEnabled``
+        and ``campaigns`` (``id``, ``title``, ``description``, ``remedy``,
+        ``safetyRisk``, ``publicationDate``…).
+        """
+        return await self._get_aftersales(f"/recallreminder/{country.lower()}/campaigns", country, language)
+
+    async def get_service_appointments(self, country: str, language: str = "en") -> list[dict[str, Any]]:
+        """Return the service appointments booked with a Porsche Centre."""
+        return (await self._get_aftersales("/servicebooking/appointments", country, language)).get("appointments") or []
+
+    async def get_maintenance_history_availability(self, country: str, language: str = "en") -> list[dict[str, Any]]:
+        """Return the vehicles that have a digital maintenance history.
+
+        shortcut: availability only; the history itself needs a route not seen
+        in a capture yet, to add with a car that has one.
+        """
+        return (await self._get_aftersales(f"/service-history/{country.lower()}/availabilities", country, language)).get("vehicles") or []

@@ -28,6 +28,7 @@ from pymyporscheconnect.remote_services import RemoteServices
 from pymyporscheconnect.vehicle import PorscheVehicle
 
 vehicle_commands = {
+    "ac_current_limit": "Limit the AC charging current",
     "battery": "Prints the main battery level (BEV)",
     "capabilities": "Get vehicle capabilities",
     "chargingprofile": "Update parameters in configured charging profile",
@@ -40,6 +41,8 @@ vehicle_commands = {
     "direct_charge_on": "Enable direct charging",
     "doors_and_lids": "List status of all doors and lids",
     "flash_indicators": "Flash indicators",
+    "hibernation_off": "Resume communication with the vehicle",
+    "hibernation_on": "Pause communication with the vehicle",
     "honk_and_flash": "Flash indicators and sound the horn",
     "location": "Show location of vehicle",
     "lock_vehicle": "Lock vehicle",
@@ -96,6 +99,13 @@ async def get_vehicles_with_captcha_retry(controller: PorscheConnectAccount, con
         captcha_code = await async_input("CAPTCHA: ")
         connection.oauth2_client.captcha = Captcha(captcha_code, captcha_err.state)
         return await controller.get_vehicles()
+
+
+async def ac_current_limit(vehicle: PorscheVehicle, args: argparse.Namespace) -> Any:
+    """Limit the AC charging current."""
+    service = RemoteServices(vehicle)
+    result = await service.set_ac_charging_current_limit(args.amperes)
+    return result.status
 
 
 async def battery(vehicle: PorscheVehicle, _args: argparse.Namespace) -> Any:
@@ -181,6 +191,20 @@ async def flash_indicators(vehicle: PorscheVehicle, _args: argparse.Namespace) -
     """Flash the indicators briefly."""
     service = RemoteServices(vehicle)
     result = await service.flash_indicators()
+    return result.status
+
+
+async def hibernation_off(vehicle: PorscheVehicle, _args: argparse.Namespace) -> Any:
+    """Resume communication with the vehicle."""
+    service = RemoteServices(vehicle)
+    result = await service.hibernation_off()
+    return result.status
+
+
+async def hibernation_on(vehicle: PorscheVehicle, _args: argparse.Namespace) -> Any:
+    """Pause communication with the vehicle."""
+    service = RemoteServices(vehicle)
+    result = await service.hibernation_on()
     return result.status
 
 
@@ -387,6 +411,14 @@ def cli() -> None:
                 required=False,
                 default=None,
                 help="Minimum charge level",
+            )
+        if vcmd == "ac_current_limit":
+            parser_command.add_argument(
+                "--amperes",
+                dest="amperes",
+                type=int,
+                required=True,
+                help="AC charging current limit, among the values capabilities lists",
             )
         if vcmd == "chargingsettings":
             parser_command.add_argument(

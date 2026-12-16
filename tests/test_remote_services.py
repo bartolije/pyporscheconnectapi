@@ -127,6 +127,36 @@ async def test_climatise_off_posts_remote_climatizer_stop(
     assert body["payload"] == {}
 
 
+@pytest.mark.parametrize(
+    ("call", "key", "payload"),
+    [
+        (lambda rs: rs.hibernation_on(), "HIBERNATION_MODE_START", {}),
+        (lambda rs: rs.hibernation_off(), "HIBERNATION_MODE_STOP", {}),
+        (lambda rs: rs.set_ac_charging_current_limit(16), "CHARGING_SETTINGS_AC_CURRENT_LIMIT_EDIT", {"acChargingCurrentLimitA": 16, "spin": None}),
+    ],
+)
+@pytest.mark.asyncio
+async def test_hibernation_and_ac_current_limit_commands(
+    authed_connection: Connection,
+    api_routes,
+    monkeypatch,
+    call,
+    key,
+    payload,
+):
+    """The commands carry the keys and payloads of the app (22.26.51)."""
+    await _drain_polling_sleep(monkeypatch)
+    route = api_routes.post(f"/connect/v1/vehicles/{VIN}/commands").mock(
+        return_value=httpx.Response(200, json=ACCEPTED_RESPONSE),
+    )
+
+    status = await call(_make_vehicle(authed_connection).remote_services)
+
+    assert status.state == ExecutionState.PERFORMED
+    body = json.loads(route.calls.last.request.content)
+    assert body == {"key": key, "payload": payload}
+
+
 @pytest.mark.asyncio
 async def test_lock_vehicle_posts_lock(
     authed_connection: Connection,

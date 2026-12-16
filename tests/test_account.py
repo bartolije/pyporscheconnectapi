@@ -8,7 +8,7 @@ import respx
 
 from pymyporscheconnect.account import PorscheConnectAccount
 from pymyporscheconnect.connection import Connection
-from pymyporscheconnect.const import API_BASE_URL, TOKEN_URL
+from pymyporscheconnect.const import AFTERSALES_BASE_URL, API_BASE_URL, TOKEN_URL
 from pymyporscheconnect.exceptions import PorscheExceptionError
 from pymyporscheconnect.vehicle import PorscheVehicle
 
@@ -131,3 +131,25 @@ async def test_account_creates_own_connection_when_none_passed():
         assert account.vehicles == []
     finally:
         await account.connection.close()
+
+
+@pytest.mark.asyncio
+async def test_after_sales_calls_carry_country_and_token(authed_connection: Connection):
+    """Recalls, appointments and maintenance history go to the after-sales API with the same token."""
+    recalls = [{"vin": "WP0ZZZY1ZZS000001", "campaigns": [{"id": "AMB1", "safetyRisk": True}], "campaignsCount": 1, "showingRecallEnabled": True}]
+    with respx.mock(base_url=AFTERSALES_BASE_URL) as router:
+        r_recalls = router.get("/recallreminder/fr/campaigns").mock(return_value=httpx.Response(200, json=recalls))
+        router.get("/servicebooking/appointments").mock(return_value=httpx.Response(200, json={"appointments": []}))
+        router.get("/service-history/fr/availabilities").mock(return_value=httpx.Response(200, json={"vehicles": [{"vin": "WP0ZZZY1ZZS000001"}]}))
+
+        account = PorscheConnectAccount(connection=authed_connection)
+        assert await account.get_recall_campaigns("FR", "fr") == recalls
+        assert await account.get_service_appointments("fr") == []
+        assert await account.get_maintenance_history_availability("FR") == [{"vin": "WP0ZZZY1ZZS000001"}]
+
+    request = r_recalls.calls.last.request
+    assert request.headers["x-country"] == "FR"
+    # Required by the API, which answers 400 without it.
+    assert request.headers["Accept-Language"] == "fr"
+    assert request.headers["Authorization"] == "Bearer test.access.token"
+    assert request.headers["X-Client-ID"]
