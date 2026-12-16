@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.1
+
+### Changed
+
+- The requests carry the user agent of the current app (22.26.51, build
+  200612). Porsche still accepts the previous one, 197861: this only keeps the
+  library in line with the app.
+
 ## 2.0.0
 
 ### Changed
