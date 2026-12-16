@@ -22,8 +22,6 @@
 - `Connection.get()` and `Connection.request()` take extra `headers`, and a
   full `https://` URL for an API other than `API_BASE_URL`.
 
-## 2.0.1
-
 ### Changed
 
 - The requests carry the user agent of the current app (22.26.51, build
