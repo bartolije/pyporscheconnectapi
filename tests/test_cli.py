@@ -294,7 +294,7 @@ class _AnyRemoteServices:
 async def test_every_declared_vehicle_command_runs(command, monkeypatch):
     """Each command the parser offers has a function, and it returns something."""
     monkeypatch.setattr(cli, "RemoteServices", _AnyRemoteServices)
-    args = argparse.Namespace(profileid=None, minimumchargelevel=80, target_soc=80, pin="1234")
+    args = argparse.Namespace(profileid=None, minimumchargelevel=80, target_soc=80, pin="1234", amperes=16)
 
     result = await getattr(cli, command)(_AnyVehicle(), args)
 

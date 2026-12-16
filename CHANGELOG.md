@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.1.0
+
+### Added
+
+- **Hibernation mode**, "Interrupt communication" in My Porsche 22.26.51: the
+  `HIBERNATION_MODE` measurement is requested, `vehicle.hibernation_mode`
+  reads it, and `remote_services.hibernation_on()` / `hibernation_off()` send
+  `HIBERNATION_MODE_START` / `HIBERNATION_MODE_STOP`. Command line:
+  `hibernation_on`, `hibernation_off`.
+- **AC charging current limit**: `vehicle.ac_charging_current_limit` (amperes,
+  from `CHARGING_SETTINGS`) and
+  `remote_services.set_ac_charging_current_limit(amperes)`, which sends
+  `CHARGING_SETTINGS_AC_CURRENT_LIMIT_EDIT`; its capabilities metadata lists
+  the values a car accepts. Command line: `ac_current_limit --amperes N`.
+- **After-sales**, on `api.aftersales.porsche.com` with the same token:
+  `account.get_recall_campaigns(country, language)` (open recall campaigns per
+  vehicle), `account.get_service_appointments(country, language)` and
+  `account.get_maintenance_history_availability(country, language)`. The API
+  requires the language and writes its texts in it.
+- `Connection.get()` and `Connection.request()` take extra `headers`, and a
+  full `https://` URL for an API other than `API_BASE_URL`.
+
 ## 2.0.1
 
 ### Changed

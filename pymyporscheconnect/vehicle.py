@@ -174,6 +174,16 @@ class PorscheVehicle:
         return self.data.get("GLOBAL_PRIVACY_MODE", {}).get("isEnabled")
 
     @property
+    def hibernation_mode(self) -> bool | None:
+        """Return True if communication with the car is paused ("Interrupt communication" in the app)."""
+        return (self.data.get("HIBERNATION_MODE") or {}).get("isEnabled")
+
+    @property
+    def ac_charging_current_limit(self) -> int | None:
+        """Return the AC charging current limit in amperes, if the car reports one."""
+        return (self.data.get("CHARGING_SETTINGS") or {}).get("acChargingCurrentLimitA")
+
+    @property
     def remote_climatise_on(self) -> bool | None:
         """Return True if remote climatisation is on."""
         status = (self.data.get("HVAC_SUMMARY") or {}).get("status")

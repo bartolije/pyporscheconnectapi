@@ -174,6 +174,29 @@ class RemoteServices:
         payload = {"key": "DIRECT_CHARGING_STOP", "payload": {"spin": None}}
         return await self._send_command(payload)
 
+    async def hibernation_on(self) -> RemoteServiceStatus:
+        """Pause communication with the car, for a long stay in the garage."""
+        _LOGGER.debug("Starting hibernation mode for %s", self._vehicle.vin)
+        return await self._send_command({"key": "HIBERNATION_MODE_START", "payload": {}})
+
+    async def hibernation_off(self) -> RemoteServiceStatus:
+        """Resume communication with the car."""
+        _LOGGER.debug("Stopping hibernation mode for %s", self._vehicle.vin)
+        return await self._send_command({"key": "HIBERNATION_MODE_STOP", "payload": {}})
+
+    async def set_ac_charging_current_limit(self, amperes: int) -> RemoteServiceStatus:
+        """Limit the AC charging current, in amperes.
+
+        The values a car accepts come with its capabilities, in the metadata of
+        CHARGING_SETTINGS_AC_CURRENT_LIMIT_EDIT.
+        """
+        _LOGGER.debug("Setting AC charging current limit for %s", self._vehicle.vin)
+        payload = {
+            "key": "CHARGING_SETTINGS_AC_CURRENT_LIMIT_EDIT",
+            "payload": {"acChargingCurrentLimitA": int(amperes), "spin": None},
+        }
+        return await self._send_command(payload)
+
     async def lock_vehicle(
         self,
     ) -> RemoteServiceStatus:

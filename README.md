@@ -57,13 +57,14 @@ A simple cli is provided with this library, it will cache tokens to a file to sp
 If no email or password is supplied as input arguments and no config file with those details is found you will be prompted.
 ```
 usage: myporschecli [-h] [-d] [-j] [-e EMAIL] [-p PASSWORD] [-s SESSION_FILE]
-                  {list,token,battery,capabilities,chargingprofile,chargingsettings,climatise_off,climatise_on,connected,currentoverview,direct_charge_off,direct_charge_on,doors_and_lids,flash_indicators,honk_and_flash,location,lock_vehicle,pictures,storedoverview,tire_status,tire_pressures,trip_statistics,unlock_vehicle,vehicle_closed} ...
+                  {list,token,ac_current_limit,battery,capabilities,chargingprofile,chargingsettings,climatise_off,climatise_on,connected,currentoverview,direct_charge_off,direct_charge_on,doors_and_lids,flash_indicators,hibernation_off,hibernation_on,honk_and_flash,location,lock_vehicle,pictures,storedoverview,tire_status,tire_pressures,trip_statistics,unlock_vehicle,vehicle_closed} ...
 
 Porsche Connect CLI
 
 positional arguments:
-  {list,token,battery,capabilities,chargingprofile,chargingsettings,climatise_off,climatise_on,connected,currentoverview,direct_charge_off,direct_charge_on,doors_and_lids,flash_indicators,honk_and_flash,location,lock_vehicle,pictures,storedoverview,tire_status,tire_pressures,trip_statistics,unlock_vehicle,vehicle_closed}
+  {list,token,ac_current_limit,battery,capabilities,chargingprofile,chargingsettings,climatise_off,climatise_on,connected,currentoverview,direct_charge_off,direct_charge_on,doors_and_lids,flash_indicators,hibernation_off,hibernation_on,honk_and_flash,location,lock_vehicle,pictures,storedoverview,tire_status,tire_pressures,trip_statistics,unlock_vehicle,vehicle_closed}
                         command help
+    ac_current_limit    Limit the AC charging current
     battery             Prints the main battery level (BEV)
     capabilities        Get vehicle capabilities
     chargingprofile     Update parameters in configured charging profile
@@ -76,6 +77,8 @@ positional arguments:
     direct_charge_on    Enable direct charging
     doors_and_lids      List status of all doors and lids
     flash_indicators    Flash indicators
+    hibernation_off     Resume communication with the vehicle
+    hibernation_on      Pause communication with the vehicle
     honk_and_flash      Flash indicators and sound the horn
     location            Show location of vehicle
     lock_vehicle        Lock vehicle

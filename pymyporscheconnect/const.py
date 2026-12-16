@@ -11,6 +11,8 @@ X_CLIENT_ID = "41843fb4-691d-4970-85c7-2673e8ecef40"
 # currentoverview requests that carry it.
 USER_AGENT = "de.porsche.one/22.26.51-row+200612 (android)"
 API_BASE_URL = "https://api.ppa.porsche.com/app"
+# Recall campaigns, service appointments and the digital maintenance history.
+AFTERSALES_BASE_URL = "https://api.aftersales.porsche.com"
 AUTHORIZATION_URL = f"https://{AUTHORIZATION_SERVER}/authorize"
 TOKEN_URL = f"https://{AUTHORIZATION_SERVER}/oauth/token"
 TIMEOUT = 90
@@ -71,6 +73,7 @@ MEASUREMENTS = [
     "GLOBAL_TIMESTAMP",
     "GPS_LOCATION",
     "HEATING_STATE",
+    "HIBERNATION_MODE",
     "HVAC_STATE",
     "HVAC_SUMMARY",
     "INSTRUMENT_CLUSTER_ALERTS",
@@ -130,6 +133,7 @@ COMMANDS = [
     "BLEID_DEVICEKEY_UPLOAD",
     "B_CALL_TRIGGER",
     "CHARGING_PROFILES_EDIT",
+    "CHARGING_SETTINGS_AC_CURRENT_LIMIT_EDIT",
     "CHARGING_SETTINGS_AUTOPLUG_EDIT",
     "CHARGING_SETTINGS_BATTERYCAREMODE_EDIT",
     "CHARGING_SETTINGS_CERTIFICATES_RESET",
@@ -149,6 +153,8 @@ COMMANDS = [
     "DEPARTURES_EDIT",
     "DIRECT_CHARGING_START",
     "DIRECT_CHARGING_STOP",
+    "HIBERNATION_MODE_START",
+    "HIBERNATION_MODE_STOP",
     "HONK_FLASH",
     "LOCK",
     "PRED_PRECON_LOCATION_EXCEPTION_EDIT",

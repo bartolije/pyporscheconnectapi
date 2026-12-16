@@ -81,9 +81,9 @@ class Connection:
             await self.oauth2_client.ensure_valid_token(self.token)
         return self.token
 
-    async def get(self, url: str, params: dict[str, Any] | None = None) -> Any:
+    async def get(self, url: str, params: dict[str, Any] | None = None, headers: dict[str, str] | None = None) -> Any:
         """Make a GET request to the Porsche Connect API."""
-        data = await self.request("GET", url, params=params)
+        data = await self.request("GET", url, params=params, headers=headers)
         if data is None:
             msg = f"Empty response on {url.partition('?')[0]}"
             raise PorscheExceptionError(msg, request_url=url.partition("?")[0])
@@ -101,8 +101,12 @@ class Connection:
         """Make a DELETE request to the Porsche Connect API."""
         return await self.request("DELETE", url, data=data, json=json)
 
-    async def request(self, method: str, url: str, **kwargs: Any) -> Any:
+    async def request(self, method: str, url: str, headers: dict[str, str] | None = None, **kwargs: Any) -> Any:
         """Create a request to the Porsche Connect API.
+
+        ``url`` is a path under API_BASE_URL, or a full https:// URL for the
+        other Porsche APIs the same token opens (AFTERSALES_BASE_URL).
+        ``headers`` are sent on top of the usual ones.
 
         Transient errors (429/502/503/504, transport hiccups) on a GET are retried
         by :func:`send_with_retries` - these are server-side issues the
@@ -123,8 +127,8 @@ class Connection:
             sent_token = self.token.access_token
             return await self.asyncClient.request(
                 method,
-                f"{API_BASE_URL}{url}",
-                headers=self.headers | {"Authorization": f"Bearer {sent_token}"},
+                url if url.startswith("https://") else f"{API_BASE_URL}{url}",
+                headers=self.headers | (headers or {}) | {"Authorization": f"Bearer {sent_token}"},
                 timeout=TIMEOUT,
                 **kwargs,
             )

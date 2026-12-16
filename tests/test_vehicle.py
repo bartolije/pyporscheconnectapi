@@ -195,6 +195,20 @@ def test_has_tire_pressure_monitoring(authed_connection: Connection):
     assert v_tpm.has_tire_pressure_monitoring is True
 
 
+def test_hibernation_mode_and_ac_current_limit(authed_connection: Connection):
+    """hibernation_mode reads HIBERNATION_MODE.isEnabled, ac_charging_current_limit CHARGING_SETTINGS."""
+    v = PorscheVehicle(
+        connection=authed_connection,
+        data={"HIBERNATION_MODE": {"isEnabled": False}, "CHARGING_SETTINGS": {"acChargingCurrentLimitA": 16}},
+    )
+    assert v.hibernation_mode is False
+    assert v.ac_charging_current_limit == 16
+    # Not reported (combustion car, or the measurement disabled): unknown.
+    bare = PorscheVehicle(connection=authed_connection, data={"HIBERNATION_MODE": None, "CHARGING_SETTINGS": None})
+    assert bare.hibernation_mode is None
+    assert bare.ac_charging_current_limit is None
+
+
 def test_privacy_mode(authed_connection: Connection):
     """privacy_mode reads GLOBAL_PRIVACY_MODE.isEnabled."""
     v_on = PorscheVehicle(
