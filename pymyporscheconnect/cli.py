@@ -261,7 +261,7 @@ async def trip_statistics(vehicle: PorscheVehicle, _args: argparse.Namespace) ->
 async def unlock_vehicle(vehicle: PorscheVehicle, args: argparse.Namespace) -> Any:
     """Unock the vehicle."""
     service = RemoteServices(vehicle)
-    result = await service.unlock_vehicle(args.pin)
+    result = await service.unlock_vehicle(args.pin or getpass("PIN: "))
     return result.status
 
 
@@ -392,9 +392,9 @@ def cli() -> None:
             parser_command.add_argument(
                 "-n",
                 "--pin",
-                required=True,
                 dest="pin",
                 default=None,
+                help="Asked for when omitted, which keeps it out of the shell history",
             )
         if vcmd == "chargingprofile":
             parser_command.add_argument(
