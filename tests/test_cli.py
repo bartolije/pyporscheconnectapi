@@ -189,12 +189,22 @@ def test_cli_without_command_prints_help(tmp_path, monkeypatch, capsys):
     assert "Porsche Connect CLI" in capsys.readouterr().err
 
 
-def test_cli_unlock_requires_pin(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(sys, "argv", ["myporschecli", "unlock_vehicle", "-v", "WP0TEST"])
+async def test_unlock_asks_for_the_pin_when_omitted(monkeypatch):
+    sent = []
 
-    with pytest.raises(SystemExit):
-        cli.cli()
+    class _Services:
+        def __init__(self, _vehicle):
+            pass
+
+        async def unlock_vehicle(self, pin):
+            sent.append(pin)
+            return argparse.Namespace(status="PERFORMED")
+
+    monkeypatch.setattr(cli, "RemoteServices", _Services)
+    monkeypatch.setattr(cli, "getpass", lambda _prompt: "1234")
+
+    assert await cli.unlock_vehicle(None, argparse.Namespace(pin=None)) == "PERFORMED"
+    assert sent == ["1234"]
 
 
 def test_cli_parses_command_into_main_args(tmp_path, monkeypatch):

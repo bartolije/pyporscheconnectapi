@@ -18,11 +18,16 @@ class PorscheExceptionError(Exception):
         *args: object,
         response_body: str | None = None,
         request_url: str | None = None,
+        retry_after: float | None = None,
     ) -> None:
-        """Initialize exceptions for the Porsche API."""
+        """Initialize exceptions for the Porsche API.
+
+        ``retry_after`` is the number of seconds the server asked to wait.
+        """
         self.message = ""
         self.response_body = response_body
         self.request_url = request_url
+        self.retry_after = retry_after
         super().__init__(*args)
         if code is not None:
             self.code: int | str = code

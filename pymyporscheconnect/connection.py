@@ -13,7 +13,7 @@ from .const import API_BASE_URL, TIMEOUT, USER_AGENT, X_CLIENT_ID
 from .cookies import deserialize_cookies
 from .exceptions import PorscheExceptionError
 from .oauth2 import Captcha, Credentials, OAuth2Client, OAuth2Token
-from .retry import MAX_RETRIES, send_with_retries
+from .retry import MAX_RETRIES, retry_after_seconds, send_with_retries
 
 if TYPE_CHECKING:
     from .retry import AsyncClient, Response
@@ -160,7 +160,7 @@ class Connection:
                 continue
             # Not raise_for_status(): its exception class depends on the client library.
             if resp.status_code >= HTTP_ERROR:
-                raise PorscheExceptionError(resp.status_code, request_url=path)
+                raise PorscheExceptionError(resp.status_code, request_url=path, retry_after=retry_after_seconds(resp))
             if not resp.content:
                 return None
             try:

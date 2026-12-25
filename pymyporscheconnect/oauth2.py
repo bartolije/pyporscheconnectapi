@@ -37,7 +37,7 @@ from .exceptions import (
     PorscheLoginThrottledError,
     PorscheWrongCredentialsError,
 )
-from .retry import TRANSPORT_ERRORS, send_with_retries
+from .retry import TRANSPORT_ERRORS, retry_after_seconds, send_with_retries
 
 if TYPE_CHECKING:
     from .retry import AsyncClient, Response
@@ -58,6 +58,9 @@ _RESUME_POLL_DELAYS = (0.0, 0.5, 1.0, 2.0, 2.5)
 # Auth0 screen that may be interleaved into the resume redirect chain
 PASSKEY_ENROLLMENT_PATH = "/u/passkey-enrollment"
 _MAX_RESUME_REDIRECTS = 10
+# Seconds during which a refused login is not tried again: requests queued
+# behind it would each send the password once more.
+_LOGIN_FAILURE_MEMORY = 30
 
 
 class Credentials(NamedTuple):
@@ -143,6 +146,7 @@ class OAuth2Client:
         self.leeway = leeway
         self.headers = {"User-Agent": USER_AGENT, "X-Client-ID": X_CLIENT_ID}
         self.code_verifier: str | None = code_verifier
+        self._login_failure: tuple[float, PorscheExceptionError] | None = None
 
     def _generate_pkce_verifier(self) -> str:
         """Generate a PKCE code verifier (RFC 7636 section 4.1)."""
@@ -157,17 +161,48 @@ class OAuth2Client:
         """Ensure the access_token is valid, logging in or refreshing if necessary."""
         token_is_expired = token.is_expired(self.leeway)
         if token_is_expired:
-            token_data = await self.refresh_token(token.refresh_token)
-            token.update(token_data)
-            token.expires_at = token_data["expires_in"]
+            refresh = asyncio.ensure_future(self._refresh_into(token))
+            try:
+                await asyncio.shield(refresh)
+            except asyncio.CancelledError:
+                # The server may already have rotated the refresh token: keep the
+                # caller's lock until the new one is stored.
+                await asyncio.wait([refresh])
+                if not refresh.cancelled():
+                    refresh.exception()
+                raise
             # Never log the tokens or the code: users paste debug logs into issues.
             _LOGGER.debug("Refreshed the access token (received: %s).", token.access_token is not None)
         if token.access_token is None or token_is_expired is None:  # no token, get a new one
-            auth_code = await self.fetch_authorization_code()
+            # A captcha answer is a new attempt, not a repeat of the refused one.
+            if self._login_failure is not None and self.captcha.captcha_code is None:
+                failed_at, failure = self._login_failure
+                if time.monotonic() - failed_at < _LOGIN_FAILURE_MEMORY:
+                    raise failure.with_traceback(None)
+            try:
+                auth_code = await self.fetch_authorization_code()
+            except (PorscheWrongCredentialsError, PorscheCaptchaRequiredError) as exc:
+                self._login_failure = (time.monotonic(), exc)
+                raise
+            self._login_failure = None
             token_data = await self.fetch_access_token(auth_code)
             token.update(token_data)
             token.expires_at = token_data["expires_in"]
             _LOGGER.debug("Got a new access token (received: %s).", token.access_token is not None)
+
+    async def _refresh_into(self, token: OAuth2Token) -> None:
+        """Refresh and store the result in one step."""
+        token_data = await self.refresh_token(token.refresh_token)
+        token.update(token_data)
+        token.expires_at = token_data["expires_in"]
+
+    def _raise_if_unavailable(self, resp: Response) -> None:
+        """Stop the login on a throttled or failing Auth0, before anything else is sent."""
+        if resp.status_code == 429:
+            msg = "Login throttled by Auth0 (HTTP 429)"
+            raise PorscheLoginThrottledError(msg, retry_after=retry_after_seconds(resp))
+        if resp.status_code >= 500:
+            raise PorscheExceptionError(resp.status_code)
 
     async def fetch_authorization_code(self) -> str:
         """Fetch the authorization code from Porsche Connect.
@@ -284,6 +319,7 @@ class OAuth2Client:
             timeout=TIMEOUT,
             headers=self.headers,
         )
+        self._raise_if_unavailable(resp)
         if resp.status_code != 302:
             reason = self._extract_auth0_error(resp.text)
             msg = f"Could not fetch authorization code: HTTP {resp.status_code}"
@@ -500,6 +536,7 @@ class OAuth2Client:
             headers=self.headers,
         )
 
+        self._raise_if_unavailable(resp)
         if resp.status_code == 401:
             reason = self._extract_auth0_error(resp.text)
             _LOGGER.debug("Identifier step rejected: %s", reason or "(no reason in response)")
@@ -553,6 +590,7 @@ class OAuth2Client:
             headers=self.headers,
         )
 
+        self._raise_if_unavailable(resp)
         # Auth0 answers a wrong password, a throttled login and a blocked
         # account all with 400, so the page's own wording is the only signal.
         if resp.status_code == 400:
@@ -597,7 +635,7 @@ class OAuth2Client:
             description="token endpoint (authorization_code)",
         )
         if resp.status_code >= 400:
-            raise PorscheExceptionError(resp.status_code, response_body=resp.text[:1000] or None)
+            raise PorscheExceptionError(resp.status_code, response_body=resp.text[:1000] or None, retry_after=retry_after_seconds(resp))
         return self._token_json(resp)
 
     async def refresh_token(self, refresh_token: str | None) -> dict[str, Any]:
@@ -625,7 +663,7 @@ class OAuth2Client:
         if resp.status_code == 403:
             return {"access_token": None, "expires_in": 0}
         if resp.status_code >= 400:
-            raise PorscheExceptionError(resp.status_code)
+            raise PorscheExceptionError(resp.status_code, retry_after=retry_after_seconds(resp))
         return self._token_json(resp)
 
     def _token_json(self, resp: Response) -> dict[str, Any]:

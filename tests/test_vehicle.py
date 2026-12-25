@@ -340,12 +340,12 @@ async def test_enabled_measurement_without_value_is_skipped(
 
 
 def test_tire_pressure_status_handles_empty(authed_connection: Connection):
-    """tire_pressure_status returns True (OK) when no per-tire readings exist."""
+    """tire_pressure_status is unknown, not OK, when no per-tire readings exist."""
     v_empty = PorscheVehicle(
         connection=authed_connection,
         data={"TIRE_PRESSURE": {"lastModified": "x"}},
     )
-    assert v_empty.tire_pressure_status is True
+    assert v_empty.tire_pressure_status is None
 
     v_out = PorscheVehicle(
         connection=authed_connection,
@@ -612,7 +612,7 @@ def test_has_porsche_connect_follows_the_contract(authed_connection: Connection,
 def test_vehicle_locked_and_closed_defaults(authed_connection: Connection):
     vehicle = PorscheVehicle(connection=authed_connection, data={"LOCK_STATE_VEHICLE": {"isLocked": True}})
     assert vehicle.vehicle_locked
-    assert vehicle.vehicle_closed
+    assert vehicle.vehicle_closed is None
 
 
 def test_package_version_matches_pyproject():

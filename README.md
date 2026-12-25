@@ -183,9 +183,10 @@ password or a PIN.
 ### Debug logs
 
 With the `pymyporscheconnect` logger at `DEBUG`, the payload dumps leave out
-the position of the car, its pairing codes and its full VIN, and no log line
-holds a token, a password, a PIN or the unlock hash. Other debug lines still
-name the VIN: replace it before posting a log.
+the places and times the car knows, the names given to it and its profiles, its
+pairing codes and its full VIN, and no log line holds a token, a password, a
+PIN or the unlock hash. Other debug lines still name the VIN: replace it before
+posting a log.
 
 ### Typing
 
