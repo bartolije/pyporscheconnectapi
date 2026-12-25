@@ -412,15 +412,12 @@ async def test_update_charging_profile_without_usable_profile_raises(
 
 
 @pytest.mark.asyncio
-async def test_immediate_unknown_result_code_does_not_crash(
+async def test_immediate_unknown_result_code_is_an_error(
     authed_connection: Connection,
     api_routes,
     monkeypatch,
 ):
-    """A result code outside the ExecutionState enum (e.g. a future
-    `REJECTED`) must not raise during RemoteServiceStatus construction —
-    it falls back to UNKNOWN.
-    """
+    """Only PERFORMED is a success: an unknown result must not read as done."""
     await _drain_polling_sleep(monkeypatch)
     api_routes.post(f"/connect/v1/vehicles/{VIN}/commands").mock(
         return_value=httpx.Response(
@@ -430,10 +427,8 @@ async def test_immediate_unknown_result_code_does_not_crash(
     )
 
     vehicle = _make_vehicle(authed_connection)
-    status = await vehicle.remote_services.flash_indicators()
-    assert status.state == ExecutionState.UNKNOWN
-    # The original result code is still accessible via .status for debugging.
-    assert status.status == "REJECTED"
+    with pytest.raises(PorscheRemoteServiceError):
+        await vehicle.remote_services.flash_indicators()
 
 
 # -- Failure paths ---------------------------------------------------------

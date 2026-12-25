@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from enum import StrEnum as _StrEnum
-from hashlib import sha512
+from hashlib import pbkdf2_hmac, sha512
 from typing import TYPE_CHECKING, Any
 
 from .exceptions import (
@@ -47,6 +47,15 @@ def _is_transient(exc: PorscheExceptionError) -> bool:
         return code == 429 or code >= 500
     # No HTTP status: a network failure, or a page that is not JSON.
     return isinstance(exc.__cause__, (*TRANSPORT_ERRORS, ValueError))
+
+
+def _pin_hash(pin: str, challenge: str, user_challenge: str | None) -> str:
+    """Hash the PIN the way the My Porsche app does, salted when the server asks for it."""
+    if user_challenge is None:
+        secret = bytes.fromhex(pin + challenge)
+    else:
+        secret = pbkdf2_hmac("sha512", pin.encode(), bytes.fromhex(user_challenge), 100_000, 64) + bytes.fromhex(challenge)
+    return sha512(secret).hexdigest().upper()
 
 
 class StrEnum(_StrEnum):
@@ -141,24 +150,25 @@ class RemoteServices:
         self,
         *,
         target_temperature: float = 293.15,
-        front_left: bool = False,
-        front_right: bool = False,
-        rear_left: bool = False,
-        rear_right: bool = False,
+        front_left: bool | None = None,
+        front_right: bool | None = None,
+        rear_left: bool | None = None,
+        rear_right: bool | None = None,
     ) -> RemoteServiceStatus:
-        """Remote service for turning climatisation on."""
+        """Remote service for turning climatisation on.
+
+        A seat zone left to None keeps what the vehicle last reported.
+        """
         _LOGGER.debug("Starting remote climatisation for %s", self._vehicle.vin)
+
+        current = self._vehicle.seat_heating or {}
+        zones = {"frontLeft": front_left, "frontRight": front_right, "rearLeft": rear_left, "rearRight": rear_right}
 
         payload = {
             "key": "REMOTE_CLIMATIZER_START",
             "payload": {
                 "spin": None,
-                "climateZonesEnabled": {
-                    "frontLeft": front_left,
-                    "frontRight": front_right,
-                    "rearLeft": rear_left,
-                    "rearRight": rear_right,
-                },
+                "climateZonesEnabled": {zone: current.get(zone) is True if on is None else on for zone, on in zones.items()},
                 "targetTemperature": target_temperature,
             },
         }
@@ -231,16 +241,21 @@ class RemoteServices:
         """Remote service for unlocking a vehicle."""
         _LOGGER.debug("Unlocking vehicle %s", self._vehicle.vin)
 
-        challenge = await self._get_challenge()
+        # Before asking for a challenge: a malformed PIN must not use up a try.
+        if not (pin.isascii() and pin.isdigit()):
+            # Never echo the PIN: only say what is wrong with its form.
+            msg = "The PIN must be made of digits"
+            raise PorscheRemoteServiceError(msg)
+
+        challenge, user_challenge = await self._get_challenge()
 
         if not challenge:
             msg = "The vehicle returned no PIN challenge"
             raise PorscheRemoteServiceError(msg)
         try:
-            pinhash = sha512(bytes.fromhex(pin + challenge)).hexdigest().upper()
+            pinhash = await asyncio.to_thread(_pin_hash, pin, challenge, user_challenge)
         except ValueError:
-            # Never echo the PIN: only say what is wrong with its form.
-            msg = "The PIN must be made of digits"
+            msg = "The PIN and its challenge cannot be hashed: check the number of digits"
             raise PorscheRemoteServiceError(msg) from None
 
         payload = {
@@ -282,6 +297,10 @@ class RemoteServices:
             msg = "The vehicle reports no charging profile"
             raise PorscheRemoteServiceError(msg)
 
+        if profile_id is not None and profile_id not in [p.get("id") for p in chargingprofileslist]:
+            msg = f"The vehicle has no charging profile {profile_id}"
+            raise PorscheRemoteServiceError(msg)
+
         if profile_id is None:
             # Find active charging profile
             profile_id = next((p["id"] for p in chargingprofileslist if p.get("isEnabled") is True), None)
@@ -300,7 +319,7 @@ class RemoteServices:
 
     async def _get_challenge(
         self,
-    ) -> str | None:
+    ) -> tuple[str | None, str | None]:
         payload = {"key": "SPIN_CHALLENGE", "payload": {"spin": None}}
 
         _LOGGER.debug("Requesting challenge for %s", self._vehicle.vin)
@@ -310,7 +329,8 @@ class RemoteServices:
             json=payload,
         )
 
-        return ((response or {}).get("data") or {}).get("challenge")
+        data = (response or {}).get("data") or {}
+        return data.get("challenge"), data.get("userChallenge")
 
     async def _update_charging_profile(
         self,
@@ -373,8 +393,8 @@ class RemoteServices:
             status = await self._block_until_done(status_id)
         else:
             status = RemoteServiceStatus({"status": {"result": result_code}})
-            # Same outcome as an ERROR reached through polling.
-            if status.state == ExecutionState.ERROR:
+            # Only PERFORMED is a success: an unreadable answer must not read as "locked".
+            if status.state != ExecutionState.PERFORMED:
                 msg = f"Remote service failed with state '{response}'"
                 raise PorscheRemoteServiceError(msg)
 
