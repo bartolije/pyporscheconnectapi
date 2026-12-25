@@ -1,9 +1,9 @@
 httpx
 httpx2
-mypy==2.4.1
+mypy==2.5.0
 pytest
 pytest-asyncio
 pytest-cov
 respx
-ruff==0.17.7
+ruff==0.17.8
 types-aiofiles
