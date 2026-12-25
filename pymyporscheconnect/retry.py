@@ -54,6 +54,12 @@ MAX_RETRIES = 3
 MAX_RETRY_DELAY = 30.0
 
 
+def retry_after_seconds(response: Response) -> float | None:
+    """Return the Retry-After of a response when it is given in seconds."""
+    value = response.headers.get("retry-after", "")
+    return float(value) if value.isdigit() else None
+
+
 def compute_retry_delay(response: Response | None, attempt: int) -> float:
     """Return how many seconds to wait before retrying after a transient error.
 
@@ -62,9 +68,9 @@ def compute_retry_delay(response: Response | None, attempt: int) -> float:
     practice by the Porsche API on 429. Otherwise fall back to exponential
     backoff (1s, 2s, 4s) with jitter to spread out concurrent retries.
     """
-    retry_after = response.headers.get("retry-after", "") if response is not None else ""
-    if retry_after.isdigit():
-        return min(float(retry_after), MAX_RETRY_DELAY)
+    retry_after = retry_after_seconds(response) if response is not None else None
+    if retry_after is not None:
+        return min(retry_after, MAX_RETRY_DELAY)
     # secrets.randbelow keeps this deterministic-free without pulling random.
     jitter = secrets.randbelow(300) / 1000.0  # 0-0.3s
     return min((2**attempt) + jitter, MAX_RETRY_DELAY)
@@ -78,7 +84,9 @@ async def send_with_retries(
 ) -> Response:
     """Await ``send()`` until it yields a non-transient response.
 
-    Retries 429/502/503/504 and httpx transport errors with backoff. The
+    Retries 429/502/503/504 and httpx transport errors with backoff. A
+    Retry-After above MAX_RETRY_DELAY is not retried: waiting less than asked
+    only adds refused requests, so the caller gets the response at once. The
     final response is returned WITHOUT raise_for_status — non-transient
     statuses (including a transient one that survived the whole budget)
     are the caller's to interpret. Raises :class:`PorscheExceptionError`
@@ -102,6 +110,8 @@ async def send_with_retries(
             )
         else:
             if response.status_code not in RETRY_STATUS_CODES or attempt == max_retries:
+                return response
+            if (retry_after_seconds(response) or 0) > MAX_RETRY_DELAY:
                 return response
             delay = compute_retry_delay(response, attempt)
             _LOGGER.debug(

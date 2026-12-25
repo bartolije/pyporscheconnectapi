@@ -37,6 +37,7 @@ class PorscheConnectAccount:
         if self.connection is not None:
             vehicle_list = await self.connection.get("/connect/v1/vehicles")
 
+            vehicles = []
             for vehicle in vehicle_list:
                 _LOGGER.debug("Got vehicle %s", vehicle.get("modelName"))
                 v = PorscheVehicle(
@@ -45,8 +46,10 @@ class PorscheConnectAccount:
                     status={},
                     connection=self.connection,
                 )
-                self.vehicles.append(v)
+                vehicles.append(v)
 
+            # Assigned in one step: concurrent or forced calls must not stack duplicates.
+            self.vehicles = vehicles
             self.token = self.connection.token
 
     async def get_vehicles(self, *, force_init: bool = False) -> list[PorscheVehicle]:

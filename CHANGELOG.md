@@ -1,5 +1,35 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- `vehicle.vehicle_closed` and `vehicle.tire_pressure_status` return `None`
+  when the car reports nothing, for example in privacy mode, instead of `True`.
+  Test with `is None` before `not`.
+- A `Retry-After` above 30 seconds is no longer retried: the error is raised at
+  once and carries the delay in `retry_after`.
+- A command is polled every 15 seconds after the first 30 seconds of waiting.
+- A refused login is not tried again for 30 seconds on the same `Connection`,
+  unless a captcha code is given.
+- `myporschecli unlock_vehicle` asks for the PIN when `--pin` is omitted.
+
+### Fixed
+
+- A failed status poll (5xx, 429, network) no longer reports an accepted
+  command as failed, and the 240 second limit holds.
+- A 429 or a 5xx during the login stops it before the password is sent.
+- A request cancelled during a token refresh keeps the new refresh token.
+- Unexpected payloads no longer raise raw Python errors.
+- No duplicate vehicles after concurrent or forced `get_vehicles()`.
+- A failed charging level change no longer alters the cached profiles.
+
+### Security
+
+- Debug logs leave out charging places, departure times and the name given to
+  the car.
+- The package is built in a job that has no right to publish it.
+
 ## 2.1.0
 
 ### Added

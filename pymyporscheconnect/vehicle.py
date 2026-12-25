@@ -5,7 +5,6 @@ from __future__ import annotations
 import datetime as dt
 import json  # only for formatting debug output
 import logging
-import re
 import uuid
 from typing import Any
 
@@ -28,19 +27,49 @@ _TIRE_CORNERS = {
 }
 
 
-# Debug logs get pasted into issues: these never go in them.
-_PRIVATE_MEASUREMENTS = frozenset({"GPS_LOCATION", "PAIRING_CODE", "BLEID_DDADATA"})
+# Debug logs get pasted into issues: these never go in them. Measurements that
+# hold secrets, places or times, then the fields that do so inside the others.
+_PRIVATE_KEYS = frozenset(
+    {
+        "GPS_LOCATION",
+        "PAIRING_CODE",
+        "MDK_PAIRING_PASSWORD",
+        "BLEID_DDADATA",
+        "DESTINATIONS",
+        "LOCATION_ALARMS",
+        "VTS_CERTIFICATE_LIST",
+        "CHARGING_PROFILES",
+        "PRED_PRECON_LOCATION_EXCEPTIONS",
+        "TIMERS",
+        "DEPARTURES",
+        "address",
+        "street",
+        "houseNumber",
+        "city",
+        "postalCode",
+        "zip",
+        "position",
+        "location",
+        "latitude",
+        "longitude",
+        "lat",
+        "lon",
+        "lng",
+        "customName",
+        "name",
+    },
+)
 _REDACTED = "**REDACTED**"
 
 
 def _for_log(payload: Any, vin: str) -> str:
-    """Dump a payload for the debug log without the position, the pairing codes or the VIN."""
+    """Dump a payload for the debug log without places, times, names, pairing codes or the VIN."""
 
     def scrub(obj: Any) -> Any:
         if isinstance(obj, dict):
-            if obj.get("key") in _PRIVATE_MEASUREMENTS:
+            if obj.get("key") in _PRIVATE_KEYS:
                 return obj | {"value": _REDACTED}
-            return {k: _REDACTED if k in _PRIVATE_MEASUREMENTS else scrub(v) for k, v in obj.items()}
+            return {k: _REDACTED if k in _PRIVATE_KEYS else scrub(v) for k, v in obj.items()}
         if isinstance(obj, list):
             return [scrub(item) for item in obj]
         return obj
@@ -53,11 +82,14 @@ def _mask_vin(vin: str) -> str:
     return f"{vin[:3]}…{vin[-4:]}"
 
 
-def _parse_porsche_datetime(datetime_str: str) -> dt.datetime:
+def _parse_porsche_datetime(datetime_str: str) -> dt.datetime | None:
     """Parse Porsche API timestamps, including UTC timestamps with a trailing Z."""
-    if datetime_str.endswith("Z"):
-        datetime_str = datetime_str[:-1] + "+00:00"
-    return dt.datetime.fromisoformat(datetime_str)
+    try:
+        if datetime_str.endswith("Z"):
+            datetime_str = datetime_str[:-1] + "+00:00"
+        return dt.datetime.fromisoformat(datetime_str)
+    except (AttributeError, TypeError, ValueError):
+        return None
 
 
 class PorscheVehicle:
@@ -111,7 +143,7 @@ class PorscheVehicle:
     @property
     def model_year(self) -> str:
         """Get the model year of the vehicle."""
-        return self.data.get("modelType", {}).get("year", "not available")
+        return (self.data.get("modelType") or {}).get("year", "not available")
 
     @property
     def has_porsche_connect(self) -> bool:
@@ -135,7 +167,7 @@ class PorscheVehicle:
     @property
     def has_electric_drivetrain(self) -> bool:
         """Return True if vehicle is equipped with a high voltage battery."""
-        engine = self.data.get("modelType", {}).get("engine")
+        engine = (self.data.get("modelType") or {}).get("engine")
         return engine in ("BEV", "PHEV")
 
     @property
@@ -149,7 +181,7 @@ class PorscheVehicle:
     @property
     def has_ice_drivetrain(self) -> bool:
         """Return True if vehicle has an internal combustion engine."""
-        engine = self.data.get("modelType", {}).get("engine")
+        engine = (self.data.get("modelType") or {}).get("engine")
         return engine in ("PHEV", "COMBUSTION")
 
     @property
@@ -160,7 +192,7 @@ class PorscheVehicle:
     @property
     def has_direct_charge(self) -> bool:
         """Return True if vehicle has direct charge ability."""
-        engine = self.data.get("modelType", {}).get("engine")
+        engine = (self.data.get("modelType") or {}).get("engine")
         return engine in ("BEV", "PHEV")
 
     @property
@@ -221,9 +253,12 @@ class PorscheVehicle:
         return locked if isinstance(locked, bool) else None
 
     @property
-    def vehicle_closed(self) -> bool:
-        """Return True if all doors and lids are closed."""
-        return not any(value.get("isOpen") for key, value in self.data.items() if key.startswith("OPEN_STATE_") and isinstance(value, dict))
+    def vehicle_closed(self) -> bool | None:
+        """Return True if all doors and lids are closed, None when the car reports none."""
+        parts = [value for key, value in self.data.items() if key.startswith("OPEN_STATE_") and isinstance(value, dict)]
+        if not parts:
+            return None
+        return not any(value.get("isOpen") for value in parts)
 
     @property
     def doors_and_lids(self) -> dict[str, str]:
@@ -235,18 +270,19 @@ class PorscheVehicle:
         }
 
     @property
-    def tire_pressure_status(self) -> bool:
-        """Return true if tire pressure is within the tolerances."""
-        readings = self.tire_pressures or {}
+    def tire_pressure_status(self) -> bool | None:
+        """Return True if the tyre pressures are within tolerance, None without a reading."""
+        readings = self.tire_pressures
+        if not isinstance(readings, dict):
+            return None
         differences = [
             abs(value["differenceBar"])
             for key, value in readings.items()
             if key.endswith("Tire") and isinstance(value, dict) and value.get("differenceBar") is not None
         ]
-        # No per-tire readings (or no TIRE_PRESSURE at all): nothing out of
-        # tolerance, so report OK rather than IndexError on an empty list.
+        # No reading is not the same as a good reading.
         if not differences:
-            return True
+            return None
         return max(differences) <= TIRE_PRESSURE_TOLERANCE
 
     @property
@@ -285,9 +321,9 @@ class PorscheVehicle:
         """Get the location of the vehicle."""
         loc = self.data.get("GPS_LOCATION", {}).get("location")
         heading = self.data.get("GPS_LOCATION", {}).get("direction")
-        if loc and re.match(r"[\-\.0-9]+,[\-\.0-9]+", loc):
+        try:
             lat, lon = map(float, loc.split(","))
-        else:
+        except (AttributeError, ValueError):
             lat, lon = None, None
 
         return (lat, lon, heading)
@@ -383,12 +419,13 @@ class PorscheVehicle:
         resp = await self.connection.get(
             f"/connect/v1/vehicles/{self.vin}/pictures",
         )
-        for p in resp:
-            self.picture_locations[p["view"]] = p["url"]
+        for p in resp if isinstance(resp, list) else []:
+            if isinstance(p, dict) and "view" in p and "url" in p:
+                self.picture_locations[p["view"]] = p["url"]
 
     def __repr__(self) -> str:
         """Return a printable representation of the Porsche Connect Vehicle object."""
-        return f"Vehicle({self.vin!r}, drivetrain={self.data.get('modelType', {}).get('engine')!r}, has_porsche_connect={self.has_porsche_connect!r})"
+        return f"Vehicle({self.vin!r}, drivetrain={(self.data.get('modelType') or {}).get('engine')!r}, has_porsche_connect={self.has_porsche_connect!r})"
 
     def _update_vehicle_data(self) -> None:
         vin = self.vin
@@ -412,9 +449,9 @@ class PorscheVehicle:
             if debug:
                 _LOGGER.debug("Got base data for vehicle '%s': %s", _mask_vin(vin), _for_log(bdata, vin))
 
-            if "measurements" in self.status:
+            if isinstance(self.status.get("measurements"), list):
                 for m in self.status["measurements"]:
-                    if "key" not in m:
+                    if not isinstance(m, dict) or "key" not in m:
                         continue
                     if not (m.get("status") or {}).get("isEnabled"):
                         # Explicitly disabled (privacy mode, expired contract):
@@ -426,12 +463,17 @@ class PorscheVehicle:
                     elif m.get("value") is not None:
                         mdata[m["key"]] = m["value"]
 
+                # The ones rewritten below: unreadable, they are left out.
+                for key in ("CHARGING_RATE", "CHARGING_SUMMARY", "CHARGING_SETTINGS"):
+                    if not isinstance(mdata.get(key, {}), dict):
+                        del mdata[key]
+
                 if "CHARGING_RATE" in mdata and not mdata.get("CHARGING_RATE", {}).get("chargingRate"):
                     # Charging is currently not ongoing, but we should still feed some data to the sensor
                     mdata["CHARGING_RATE"]["chargingRate-kph"] = 0
                     mdata["CHARGING_RATE"]["chargingPower"] = 0
 
-                if "CHARGING_RATE" in mdata and mdata.get("CHARGING_RATE", {}).get("chargingRate"):
+                if "CHARGING_RATE" in mdata and isinstance(mdata["CHARGING_RATE"].get("chargingRate"), int | float):
                     # This attribute gives the chargingRate in the odd unit kilometers per minute. We add a km/h attribute.
                     mdata["CHARGING_RATE"]["chargingRate-kph"] = mdata["CHARGING_RATE"]["chargingRate"] * 60
 
@@ -473,9 +515,9 @@ class PorscheVehicle:
                     _LOGGER.debug("Got measurement data for vehicle '%s': %s", _mask_vin(vin), _for_log(mdata, vin))
 
             else:
-                _LOGGER.debug("Measurement data missing for vehicle '%s'", vin)
+                _LOGGER.debug("Measurement data missing for vehicle '%s'", _mask_vin(vin))
 
         else:
-            _LOGGER.debug("Base data missing for vehicle '%s'", vin)
+            _LOGGER.debug("Base data missing for vehicle '%s'", _mask_vin(vin))
 
         self.data = {k: v for k, v in self.data.items() if k not in disabled} | bdata | mdata

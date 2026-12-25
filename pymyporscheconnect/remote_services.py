@@ -3,13 +3,18 @@
 from __future__ import annotations
 
 import asyncio
-import datetime as dt
 import logging
 from enum import StrEnum as _StrEnum
 from hashlib import sha512
 from typing import TYPE_CHECKING, Any
 
-from .exceptions import PorscheExceptionError, PorscheRemoteServiceError
+from .exceptions import (
+    PorscheCaptchaRequiredError,
+    PorscheExceptionError,
+    PorscheRemoteServiceError,
+    PorscheWrongCredentialsError,
+)
+from .retry import TRANSPORT_ERRORS
 
 if TYPE_CHECKING:
     from .vehicle import PorscheVehicle
@@ -22,8 +27,26 @@ _POLLING_DELAY = 1
 #: takes seconds when the car is awake and minutes when it has to be woken up
 _POLLING_MAX_DELAY = 5
 
+#: after this many seconds of waiting, poll only every _POLLING_SLOW_DELAY seconds
+_POLLING_SLOW_AFTER = 30
+_POLLING_SLOW_DELAY = 15
+
 #: maximum number of seconds to wait for the server to return a positive answer
 _POLLING_TIMEOUT = 240
+
+#: maximum number of seconds for the status refresh that follows a command
+_REFRESH_TIMEOUT = 30
+
+
+def _is_transient(exc: PorscheExceptionError) -> bool:
+    """Return True when polling a command again can still succeed."""
+    if isinstance(exc, PorscheWrongCredentialsError | PorscheCaptchaRequiredError):
+        return False
+    code = getattr(exc, "code", None)
+    if isinstance(code, int):
+        return code == 429 or code >= 500
+    # No HTTP status: a network failure, or a page that is not JSON.
+    return isinstance(exc.__cause__, (*TRANSPORT_ERRORS, ValueError))
 
 
 class StrEnum(_StrEnum):
@@ -60,17 +83,13 @@ class RemoteServiceStatus:
         # `response` must be a dict shaped like `{"status": {"result": "..."}}`.
         # Callers passing a bare result code (e.g. "PERFORMED") would silently
         # land in the UNKNOWN state because `"status" in "PERFORMED"` is False.
-        status = None
-        if isinstance(response, dict) and "status" in response:
-            status = response.get("status", {}).get("result")
+        details = response.get("status") if isinstance(response, dict) else None
+        status = details.get("result") if isinstance(details, dict) else None
 
         self.status = status
-        # Tolerate result codes outside the enum (e.g. "REJECTED" if the API
-        # ever introduces one) rather than raising during construction.
-        try:
-            self.state = ExecutionState(status or "UNKNOWN")
-        except ValueError:
-            self.state = ExecutionState.UNKNOWN
+        # Not ExecutionState(status): it warns on every value outside the enum,
+        # and a pending command is polled many times.
+        self.state = ExecutionState.__members__.get(str(status).upper(), ExecutionState.UNKNOWN)
         self.details = response
         self.status_id = status_id
 
@@ -257,7 +276,8 @@ class RemoteServices:
     ) -> RemoteServiceStatus:
         """Remote service for altering a charging profile."""
         chargingprofileslist = (self._vehicle.data.get("CHARGING_PROFILES") or {}).get("list")
-        _LOGGER.debug("Charging profile list: %s", chargingprofileslist)
+        # Ids only: a profile carries the place where the car charges.
+        _LOGGER.debug("Charging profiles: %s", [p.get("id") for p in chargingprofileslist or []])
         if not chargingprofileslist:
             msg = "The vehicle reports no charging profile"
             raise PorscheRemoteServiceError(msg)
@@ -273,10 +293,8 @@ class RemoteServices:
 
         if minimum_charge_level is not None:
             minimum_charge_level = min(max(int(minimum_charge_level), 25), 100)
-            for i, item in enumerate(chargingprofileslist):
-                if profile_id == item["id"]:
-                    item["minSoc"] = minimum_charge_level
-                    chargingprofileslist[i] = item
+            # A copy: the vehicle data must not change if the command fails.
+            chargingprofileslist = [p | {"minSoc": minimum_charge_level} if p["id"] == profile_id else p for p in chargingprofileslist]
 
         return await self._update_charging_profile(chargingprofileslist)
 
@@ -335,7 +353,8 @@ class RemoteServices:
         )
 
         if isinstance(response, dict) and response:
-            status = response.get("status") or {}
+            status = response.get("status")
+            status = status if isinstance(status, dict) else {}
             status_id = status.get("id")
             result_code = status.get("result")
         else:
@@ -363,8 +382,9 @@ class RemoteServices:
         # A post-command status refresh is best-effort: the command itself
         # already succeeded, so a transient API hiccup here must not mask that.
         try:
-            await self._vehicle.get_stored_overview()
-        except PorscheExceptionError as exc:
+            async with asyncio.timeout(_REFRESH_TIMEOUT):
+                await self._vehicle.get_stored_overview()
+        except (PorscheExceptionError, TimeoutError) as exc:
             _LOGGER.debug(
                 "Post-command status refresh failed for %s: %s",
                 self._vehicle.vin,
@@ -378,30 +398,34 @@ class RemoteServices:
 
         :raises PorscheRemoteServiceError: on ERROR, or with no final answer before _POLLING_TIMEOUT
         """
-        fail_after = dt.datetime.now(dt.UTC) + dt.timedelta(
-            seconds=_POLLING_TIMEOUT,
-        )
         status = None
-        delay = _POLLING_DELAY
-        while dt.datetime.now(dt.UTC) < fail_after:
-            await asyncio.sleep(delay)
-            delay = min(delay + _POLLING_DELAY, _POLLING_MAX_DELAY)
-            status = await self._get_remote_service_status(status_id)
-            _LOGGER.debug("Current state of '%s' is: %s", status_id, status.state.value)
-            if status.state == ExecutionState.ERROR:
-                msg = f"Remote service failed with state '{status.details}'"
-                raise PorscheRemoteServiceError(
-                    msg,
-                )
-            if status.state != ExecutionState.UNKNOWN:
-                return status
-        current_state = "Unknown"
-        if status is not None:
-            current_state = status.state.value
-        msg = f"Did not receive remote service result for '{status_id}' in {_POLLING_TIMEOUT} seconds. Current state: {current_state}"
-        raise PorscheRemoteServiceError(
-            msg,
-        )
+        delay: float = _POLLING_DELAY
+        waited = 0.0
+        try:
+            async with asyncio.timeout(_POLLING_TIMEOUT):
+                while True:
+                    await asyncio.sleep(delay)
+                    waited += delay
+                    delay = _POLLING_SLOW_DELAY if waited >= _POLLING_SLOW_AFTER else min(delay + _POLLING_DELAY, _POLLING_MAX_DELAY)
+                    try:
+                        status = await self._get_remote_service_status(status_id)
+                    except PorscheExceptionError as exc:
+                        # The command is already accepted: a failed poll says nothing about it.
+                        if not _is_transient(exc):
+                            raise
+                        _LOGGER.debug("Could not poll '%s', trying again: %s", status_id, exc)
+                        delay = max(delay, exc.retry_after or 0)
+                        continue
+                    _LOGGER.debug("Current state of '%s' is: %s", status_id, status.state.value)
+                    if status.state == ExecutionState.ERROR:
+                        msg = f"Remote service failed with state '{status.details}'"
+                        raise PorscheRemoteServiceError(msg)
+                    if status.state != ExecutionState.UNKNOWN:
+                        return status
+        except TimeoutError:
+            current_state = status.state.value if status is not None else "Unknown"
+            msg = f"Did not receive remote service result for '{status_id}' in {_POLLING_TIMEOUT} seconds. Current state: {current_state}"
+            raise PorscheRemoteServiceError(msg) from None
 
     async def _get_remote_service_status(self, status_id: str) -> RemoteServiceStatus:
         """Return execution status of the last remote service that was triggered."""
