@@ -2,8 +2,30 @@
 
 ## Unreleased
 
+### Fixed
+
+- Unlocking works for accounts whose PIN challenge is salted (`userChallenge`).
+- A command whose immediate answer is not `PERFORMED` raises instead of passing
+  for a success.
+- A refresh token refused with 400 `invalid_grant` leads to a new login.
+- An Auth0 screen that needs the user (MFA, consent, terms, e-mail) raises
+  `PorscheAuthActionRequiredError` and the password is not sent again and again.
+- A login error redirect stops before the credentials are sent; a throttled or
+  captcha-blocked password step is no longer reported as a wrong password.
+- Charging rate is read from `chargingRatekmPerMin`; the invented
+  `chargingPower: 0` is gone.
+- Climatisation counts as on while ventilating or holding; `connected` follows
+  the latest overview.
+- CLI: `-d` no longer prints session cookies, `~` works in `session_file`, a
+  broken config no longer shows the password, an unknown VIN exits with an
+  error, a session file is not reused for another account.
+
 ### Changed
 
+- A PIN that is not made of digits is refused before anything is sent.
+- `climatise_on()` keeps the seat zones the car reports instead of turning them off.
+- The CLI session file defaults to `~/.porscheconnect.session`, and
+  `session_file` is ignored in a `./.porscheconnect.cfg`.
 - `vehicle.vehicle_closed` and `vehicle.tire_pressure_status` return `None`
   when the car reports nothing, for example in privacy mode, instead of `True`.
   Test with `is None` before `not`.

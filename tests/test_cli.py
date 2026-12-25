@@ -146,7 +146,7 @@ async def test_main_token_command_prints_and_saves_token(cli_env, tmp_path, caps
     assert "'A'" not in out
     assert "***" in out
     saved = json.loads((tmp_path / "session.json").read_text())
-    assert saved == {"access_token": "A"}
+    assert saved == {"access_token": "A", "account": "user@example.com"}
 
 
 async def test_main_list_command_merges_vehicle_data(cli_env, capsys):
@@ -270,7 +270,7 @@ async def test_main_saves_token_and_closes_when_the_command_fails(cli_env, tmp_p
     with pytest.raises(RuntimeError):
         await cli.main(cli_env(command="list"))
 
-    assert json.loads((tmp_path / "session.json").read_text()) == {"access_token": "A"}
+    assert json.loads((tmp_path / "session.json").read_text()) == {"access_token": "A", "account": "user@example.com"}
 
 
 # -- Every vehicle command --------------------------------------------------

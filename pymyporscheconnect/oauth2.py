@@ -13,7 +13,7 @@ import re
 import secrets
 import time
 from functools import partial
-from typing import TYPE_CHECKING, Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple, NoReturn
 from urllib.parse import parse_qs, urljoin, urlparse
 
 from bs4 import BeautifulSoup
@@ -32,6 +32,7 @@ from .const import (
 )
 from .cookies import serialize_cookies
 from .exceptions import (
+    PorscheAuthActionRequiredError,
     PorscheCaptchaRequiredError,
     PorscheExceptionError,
     PorscheLoginThrottledError,
@@ -47,7 +48,7 @@ _LOGGER = logging.getLogger(__name__)
 # Wording Auth0 uses when it refuses a login for reasons other than a bad
 # password: rate limiting, brute-force protection, or a blocked account.
 _THROTTLE_PATTERN = re.compile(
-    r"too many|blocked|rate.?limit|try again later|suspicious|temporarily",
+    r"too.?many|blocked|rate.?limit|try again later|suspicious|temporarily",
     re.IGNORECASE,
 )
 
@@ -258,8 +259,9 @@ class OAuth2Client:
                 _LOGGER.debug(
                     "No existing auth0 session, running through identifier first flow.",
                 )
-                if "state" not in params:
+                if "state" not in params or "error" in params:
                     # The login page was not reached: Auth0 says why in the redirect.
+                    # An OAuth error redirect carries our state back: nothing is sent to it.
                     reason = (params.get("error_description") or params.get("error") or ["no login state"])[0]
                     msg = f"Login refused: {reason}"
                     raise PorscheExceptionError(msg)
@@ -298,6 +300,8 @@ class OAuth2Client:
                 # enrolment interstitial (upstream #96) is dismissed on
                 # every attempt, not just the first.
                 return await self.resume_authorization_code_flow(resume_url)
+            except PorscheWrongCredentialsError:
+                raise  # a screen for the user, or throttling: asking again cannot help
             except PorscheExceptionError as exc:  # Auth0 not ready yet
                 last_error = exc
                 _LOGGER.debug("Resume attempt %d returned no authorization code yet.", attempt + 1)
@@ -318,6 +322,7 @@ class OAuth2Client:
             params=self._merge_query_params(url, params),
             timeout=TIMEOUT,
             headers=self.headers,
+            follow_redirects=False,
         )
         self._raise_if_unavailable(resp)
         if resp.status_code != 302:
@@ -367,7 +372,10 @@ class OAuth2Client:
         for element in candidates:
             if element is not None and (text := element.get_text(" ", strip=True)):
                 return text[:200]
-        return None
+        # The newer (ACUL) pages only carry the reason in their inline context.
+        errors = ((self._extract_universal_login_context(html) or {}).get("transaction") or {}).get("errors") or []
+        text = " ".join(str(e.get("message") or e.get("code") or "") for e in errors if isinstance(e, dict)).strip()
+        return text[:200] or None
 
     def _extract_captcha_image(self, html: str) -> str | None:
         """Extract the captcha image from Auth0 ACUL or legacy login HTML."""
@@ -457,9 +465,11 @@ class OAuth2Client:
         :return: authorization code to be exchanged for an access token
         """
         current_url = url
+        passkey_declined = False
 
         for _ in range(_MAX_RESUME_REDIRECTS):
-            code = parse_qs(urlparse(current_url).query).get("code", [None])[0]
+            query = parse_qs(urlparse(current_url).query)
+            code = query.get("code", [None])[0]
             if code is not None:
                 return code
 
@@ -467,6 +477,10 @@ class OAuth2Client:
             # minted it yet. Stop here rather than GETting a custom-scheme
             # URL that no transport can serve; the caller's poll retries.
             if current_url.startswith(REDIRECT_URI):
+                if "error" in query:
+                    reason = (query.get("error_description") or query["error"])[0]
+                    msg = f"Login refused: {reason}. Open the My Porsche app to sort it out."
+                    raise PorscheAuthActionRequiredError(msg)
                 msg = "Resume reached the redirect URI without an authorization code"
                 raise PorscheExceptionError(msg)
 
@@ -481,9 +495,17 @@ class OAuth2Client:
                 current_url = urljoin(str(resp.url), resp.headers["Location"])
                 continue
 
-            if resp.status_code == 200 and PASSKEY_ENROLLMENT_PATH in resp.url.path:
+            if resp.status_code == 200 and PASSKEY_ENROLLMENT_PATH in resp.url.path and not passkey_declined:
+                passkey_declined = True
                 current_url = await self._skip_passkey_enrollment(str(resp.url), resp.text)
                 continue
+
+            if resp.status_code == 429:
+                self._raise_if_unavailable(resp)
+            if resp.status_code == 200 and resp.url.path.startswith("/u/"):
+                # The path only: its query carries the login state.
+                msg = f"Porsche asks for something at {resp.url.path}. Log in once with the My Porsche app."
+                raise PorscheAuthActionRequiredError(msg)
 
             _LOGGER.error(
                 "Unexpected response %s at %s while resuming authorization.",
@@ -534,6 +556,7 @@ class OAuth2Client:
             params={"state": state},
             timeout=TIMEOUT,
             headers=self.headers,
+            follow_redirects=False,
         )
 
         self._raise_if_unavailable(resp)
@@ -588,19 +611,14 @@ class OAuth2Client:
             params={"state": state},
             timeout=TIMEOUT,
             headers=self.headers,
+            follow_redirects=False,
         )
 
         self._raise_if_unavailable(resp)
         # Auth0 answers a wrong password, a throttled login and a blocked
         # account all with 400, so the page's own wording is the only signal.
         if resp.status_code == 400:
-            reason = self._extract_auth0_error(resp.text)
-            _LOGGER.debug("Password step rejected: %s", reason or "(no reason in response)")
-            if reason and _THROTTLE_PATTERN.search(reason):
-                msg = f"Login throttled by Auth0 ({reason})"
-                raise PorscheLoginThrottledError(msg)
-            msg = f"Wrong credentials ({reason})" if reason else "Wrong credentials"
-            raise PorscheWrongCredentialsError(msg)
+            self._refuse_password(resp.text)
 
         # A successful password step replies with a 302 whose Location is the
         # resume URL. Anything else (MFA interstitial, error page) has no
@@ -612,6 +630,20 @@ class OAuth2Client:
         _LOGGER.debug("Resume at %s:", resume_url)
 
         return resume_url
+
+    def _refuse_password(self, html: str) -> NoReturn:
+        """Say why the password step answered 400."""
+        if self._extract_captcha_image(html):
+            # Not a wrong password: asking the user to type it again would make it worse.
+            msg = "Login throttled by Auth0: it asks for a captcha at the password step"
+            raise PorscheLoginThrottledError(msg)
+        reason = self._extract_auth0_error(html)
+        _LOGGER.debug("Password step rejected: %s", reason or "(no reason in response)")
+        if reason and _THROTTLE_PATTERN.search(reason):
+            msg = f"Login throttled by Auth0 ({reason})"
+            raise PorscheLoginThrottledError(msg)
+        msg = f"Wrong credentials ({reason})" if reason else "Wrong credentials"
+        raise PorscheWrongCredentialsError(msg)
 
     async def fetch_access_token(self, authorization_code: str) -> dict[str, Any]:
         """Exchanges the authorization code for an access token.
@@ -660,11 +692,19 @@ class OAuth2Client:
         )
         # 403 usually means the refresh token is invalid
         # clear the access token so the full login flow can happen again
-        if resp.status_code == 403:
+        if resp.status_code == 403 or (resp.status_code == 400 and self._is_invalid_grant(resp)):
             return {"access_token": None, "expires_in": 0}
         if resp.status_code >= 400:
             raise PorscheExceptionError(resp.status_code, retry_after=retry_after_seconds(resp))
         return self._token_json(resp)
+
+    def _is_invalid_grant(self, resp: Response) -> bool:
+        """Return True when the token endpoint says the grant itself is dead."""
+        try:
+            body = resp.json()
+        except ValueError:
+            return False
+        return isinstance(body, dict) and body.get("error") == "invalid_grant"
 
     def _token_json(self, resp: Response) -> dict[str, Any]:
         """Return the token endpoint's JSON body, or raise a library error if it is not one."""

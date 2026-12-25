@@ -105,7 +105,8 @@ it with the tokens masked: the tokens themselves stay in the session file.
 ## Config file (for CLI)
 
 A config file is searched for in ~/.porscheconnect.cfg and ./.porscheconnect.cfg
-The format is:
+(`session_file` is only read from the first one; it defaults to
+`~/.porscheconnect.session`). The format is:
 
 ```
 [porsche]

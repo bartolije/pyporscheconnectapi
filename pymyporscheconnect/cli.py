@@ -9,6 +9,7 @@ import json
 import logging
 import os
 import sys
+import tempfile
 from collections.abc import Callable
 from datetime import date, datetime
 from getpass import getpass
@@ -76,10 +77,11 @@ async def load_token(session_file: str | Path) -> dict[str, Any]:
     """Load the cached session token from disk."""
     try:
         async with aiofiles.open(Path(session_file), encoding="utf-8") as json_file:
-            return json.loads(await json_file.read())
+            token = json.loads(await json_file.read())
+        return token if isinstance(token, dict) else {}
     except FileNotFoundError:
         return {}
-    except json.decoder.JSONDecodeError:
+    except ValueError:  # not JSON, or not text
         return {}
 
 
@@ -279,10 +281,15 @@ async def async_input(prompt: str, *, strip: bool = True) -> str:
 
 async def save_token(session_file: str | Path, token: dict[str, Any]) -> None:
     """Save token to file."""
-    # The session file holds the tokens: owner-only, also when it already exists.
-    async with aiofiles.open(session_file, "w", encoding="utf-8", opener=lambda path, flags: os.open(path, flags, 0o600)) as f:
-        await f.write(json.dumps(token, ensure_ascii=False, indent=2))
-    await asyncio.to_thread(os.chmod, session_file, 0o600)
+
+    def write() -> None:
+        # mkstemp is owner-only, and the rename replaces a link instead of writing through it.
+        fd, tmp = tempfile.mkstemp(dir=Path(session_file).parent)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(token, f, ensure_ascii=False, indent=2)
+        Path(tmp).replace(session_file)
+
+    await asyncio.to_thread(write)
 
 
 def obj_to_json(obj: object) -> str:
@@ -298,10 +305,15 @@ async def main(args: argparse.Namespace) -> None:
     token = await load_token(args.session_file)
 
     if args.debug:
-        logging.root.setLevel(logging.DEBUG)
+        # Ours only: the HTTP libraries would print the Auth0 cookies and the authorization code.
+        logging.getLogger("pymyporscheconnect").setLevel(logging.DEBUG)
 
     email = args.email or await async_input("Please enter Porsche Connect email: ")
     password = args.password or getpass()
+
+    # A session file belongs to one account: never drive another one with it.
+    if str(token.pop("account", email)).lower() != email.lower():
+        token = {}
 
     connection = Connection(email, password, token=token)
     controller = PorscheConnectAccount(connection=connection)
@@ -320,12 +332,16 @@ async def main(args: argparse.Namespace) -> None:
                 response = [vehicle.data for vehicle in vehicles]
             elif args.vin is not None:
                 vehicle = await controller.get_vehicle(args.vin)
-                if vehicle is not None:
-                    response = await globals()[args.func](vehicle, args)
+                if vehicle is None:
+                    # Exit non-zero: no command was sent.
+                    sys.exit("Unknown VIN")
+                response = await globals()[args.func](vehicle, args)
             else:
                 sys.exit("--vin is required")
     except PorscheWrongCredentialsError as e:
         sys.exit(e.message)
+    except PorscheCaptchaRequiredError:
+        sys.exit("CAPTCHA required: run `myporschecli list` to answer it.")
     else:
         if args.json:
             printj(json.dumps(response, indent=2, sort_keys=True, default=obj_to_json))
@@ -334,7 +350,7 @@ async def main(args: argparse.Namespace) -> None:
     finally:
         # Also on failure: a token refreshed during the run must not be lost.
         await connection.close()
-        await save_token(args.session_file, connection.token)
+        await save_token(args.session_file, {**connection.token, "account": email})
 
 
 def add_arg_vin(parser: argparse.ArgumentParser) -> None:
@@ -354,9 +370,17 @@ def cli() -> None:
     config["porsche"] = {
         "email": "",
         "password": "",
-        "session_file": ".session",
+        "session_file": "~/.porscheconnect.session",
     }
-    config.read([".porscheconnect.cfg", Path("~/.porscheconnect.cfg").expanduser()])
+    default_session = config["porsche"]["session_file"]
+    try:
+        config.read(".porscheconnect.cfg")
+        # A file in the current directory does not get to choose where the tokens go.
+        config["porsche"]["session_file"] = default_session
+        config.read(Path("~/.porscheconnect.cfg").expanduser())
+    except configparser.Error as exc:
+        # Not the message: configparser quotes the offending line, password included.
+        sys.exit(f"Could not parse .porscheconnect.cfg: {type(exc).__name__}")
     parser = argparse.ArgumentParser(description="Porsche Connect CLI")
     subparsers = parser.add_subparsers(help="command help", dest="command")
 
@@ -378,6 +402,7 @@ def cli() -> None:
         "-s",
         "--sessionfile",
         dest="session_file",
+        type=lambda path: Path(path).expanduser(),
         default=config.get("porsche", "session_file"),
     )
 

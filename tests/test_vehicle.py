@@ -563,7 +563,7 @@ async def test_idle_charging_rate_is_zeroed(authed_connection: Connection, api_r
 
     await vehicle.get_stored_overview()
 
-    assert vehicle.data["CHARGING_RATE"] == {"chargingRate": 0, "chargingRate-kph": 0, "chargingPower": 0}
+    assert vehicle.data["CHARGING_RATE"] == {"chargingRate": 0, "chargingRate-kph": 0}
     assert vehicle.data["CHARGING_SUMMARY"]["targetDateTimeWithOffset"] is None
     assert vehicle.location == (None, None, None)
     assert vehicle.location_updated_at is None

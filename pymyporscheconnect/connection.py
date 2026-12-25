@@ -86,7 +86,7 @@ class Connection:
         data = await self.request("GET", url, params=params, headers=headers)
         if data is None:
             msg = f"Empty response on {url.partition('?')[0]}"
-            raise PorscheExceptionError(msg, request_url=url.partition("?")[0])
+            raise PorscheExceptionError(msg, request_url=url.partition("?")[0]) from ValueError("empty body")
         return data
 
     async def post(self, url: str, data: Any = None, json: Any = None) -> Any:

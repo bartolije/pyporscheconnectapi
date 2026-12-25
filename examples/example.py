@@ -11,12 +11,9 @@ from pymyporscheconnect.connection import Connection
 logging.basicConfig()
 
 # Invoke like this: python ./examples/example.py <your email> <your password>
-# By default the root logger is set to WARNING and all loggers you define
-# inherit that value. Here we set the root logger to NOTSET. This logging
-# level is automatically inherited by all existing and new sub-loggers
-# that do not set a less verbose level.
+# Debug the library only: the HTTP libraries would print session cookies.
 
-logging.root.setLevel(logging.DEBUG)
+logging.getLogger("pymyporscheconnect").setLevel(logging.DEBUG)
 
 email = argv[1]
 password = argv[2]

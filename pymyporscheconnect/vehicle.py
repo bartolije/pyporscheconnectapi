@@ -15,7 +15,7 @@ from .const import COMMANDS, MEASUREMENTS, TIRE_PRESSURE_TOLERANCE, TRIP_STATIST
 
 _LOGGER = logging.getLogger(__name__)
 
-BASE_DATA = ["vin", "modelName", "modelType", "systemInfo", "timestamp"]
+BASE_DATA = ["vin", "modelName", "modelType", "systemInfo", "timestamp", "connect"]
 
 # Per-corner tyre measurements of the current API, mapped to the keys of the
 # legacy TIRE_PRESSURE measurement that some cars still report.
@@ -221,7 +221,7 @@ class PorscheVehicle:
         status = (self.data.get("HVAC_SUMMARY") or {}).get("status")
         _LOGGER.debug("Remote climatisation status is: %s", status)
         # ERROR (e.g. battery too low) is not running: CJNE/pyporscheconnectapi#99.
-        return status in ("HEATING", "COOLING", "ON")
+        return status in ("HEATING", "COOLING", "ON", "VENTILATING", "HOLDING", "HEATING_HOLD", "COOLING_HOLD", "VENTILATING_HOLD")
 
     @property
     def climatisation_target_temperature(self) -> float | None:
@@ -468,14 +468,10 @@ class PorscheVehicle:
                     if not isinstance(mdata.get(key, {}), dict):
                         del mdata[key]
 
-                if "CHARGING_RATE" in mdata and not mdata.get("CHARGING_RATE", {}).get("chargingRate"):
-                    # Charging is currently not ongoing, but we should still feed some data to the sensor
-                    mdata["CHARGING_RATE"]["chargingRate-kph"] = 0
-                    mdata["CHARGING_RATE"]["chargingPower"] = 0
-
-                if "CHARGING_RATE" in mdata and isinstance(mdata["CHARGING_RATE"].get("chargingRate"), int | float):
-                    # This attribute gives the chargingRate in the odd unit kilometers per minute. We add a km/h attribute.
-                    mdata["CHARGING_RATE"]["chargingRate-kph"] = mdata["CHARGING_RATE"]["chargingRate"] * 60
+                if "CHARGING_RATE" in mdata:
+                    # The API gives km per minute (chargingRate in older payloads); we add km/h, 0 when not charging.
+                    rate = mdata["CHARGING_RATE"].get("chargingRatekmPerMin", mdata["CHARGING_RATE"].get("chargingRate"))
+                    mdata["CHARGING_RATE"]["chargingRate-kph"] = rate * 60 if isinstance(rate, int | float) else 0
 
                 if "CHARGING_SUMMARY" in mdata and mdata.get("CHARGING_SUMMARY", {}).get("targetSoC") is not None:
                     # Newer payloads expose the active target SoC directly.

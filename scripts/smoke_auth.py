@@ -27,6 +27,7 @@ import argparse
 import asyncio
 import configparser
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -91,7 +92,7 @@ async def _persist_captcha(err: PorscheCaptchaRequiredError) -> None:
         print(f"{OK if value else KO}exception carries {name}" if value else f"{KO} exception is missing {name}")
     if not all(checks.values()):
         sys.exit("The captcha exception is incomplete — the resume would fail.")
-    async with aiofiles.open(RESUME_STATE, "w", encoding="utf-8") as fh:
+    async with aiofiles.open(RESUME_STATE, "w", encoding="utf-8", opener=lambda path, flags: os.open(path, flags, 0o600)) as fh:
         await fh.write(json.dumps(checks))
     print(f"{INFO}Captcha image written to {out} — open it and read the code.")
     print(f"{INFO}Transaction saved to {RESUME_STATE} (session secrets, gitignored).")

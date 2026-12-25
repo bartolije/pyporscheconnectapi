@@ -81,6 +81,14 @@ class PorscheLoginThrottledError(PorscheWrongCredentialsError):
     """
 
 
+class PorscheAuthActionRequiredError(PorscheWrongCredentialsError):
+    """Auth0 shows a screen only the user can answer: MFA, consent, new terms, e-mail to verify.
+
+    Subclasses PorscheWrongCredentialsError so that existing handlers stop
+    logging in instead of sending the password again on every refresh.
+    """
+
+
 class PorscheCaptchaRequiredError(PorscheExceptionError):
     """Class of exception when captcha verification is required."""
 
